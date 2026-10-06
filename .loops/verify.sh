@@ -21,6 +21,20 @@ expected='.loops/contract.md
 .loops/verify.sh'
 [ "$tracked" = "$expected" ] || { echo "FAIL: .loops/ tracks more than the durable five:"; printf '%s\n' "$tracked"; exit 1; }
 
+base=$(git merge-base HEAD main 2>/dev/null || :)
+head=$(git rev-parse HEAD)
+if [ -n "$base" ] && [ "$head" != "$base" ]; then
+	missing_why=0
+	for commit in $(git rev-list "$base..HEAD"); do
+		why_trailer=$(git show -s --format='%(trailers:key=Why)' "$commit")
+		if [ -z "$why_trailer" ]; then
+			echo "FAIL: commit $commit lacks a Why: trailer"
+			missing_why=1
+		fi
+	done
+	[ "$missing_why" -eq 0 ] || exit 1
+fi
+
 bash -n run.sh lib/job-*.sh
 bash tests/engine.sh
 bash tests/job-omp.sh

@@ -764,7 +764,7 @@ case "$cmd" in
     esac
     ;;
   *)
-    echo "usage: $0 {[no args: interactive config] | init [\"goal\"] | status | score {record|stall} | reap | lint [path] | log \"<op>\" \"<title>\" | multireport <repo-path>... | lesson {record|check} | job {validate|profiles|route|schedule} | models {list|available|set} | session {show|set} | mem {show|note|fact|path|reap} | engine {show|set|run} | scope-check <wt> <base> <files> | worktree {check|provision|fix|reap}}"
+    echo "usage: $0 {[no args: interactive config] | init [\"goal\"] | status | score {record|stall} | reap | lint [path] | log \"<op>\" \"<title>\" | multireport <repo-path>... | lesson {record|check} | job {validate|profiles|route|schedule} | models {list|available|set} | session {show|set} | mem {show|index|note|fact|path|reap} | engine {show|set|run} | scope-check <wt> <base> <files> | worktree {check|provision|fix|reap}}"
     exit 1
     ;;
 esac

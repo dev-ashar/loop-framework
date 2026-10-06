@@ -35,3 +35,4 @@ BLOCKERS: <none or blocker>
 
 Record reusable facts with `loops mem fact`.
 Record branch work with `loops mem note`.
+Every commit must end with trailers `Agent: <role>` and `Why: <one line>`.

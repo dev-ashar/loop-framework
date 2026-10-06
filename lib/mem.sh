@@ -44,6 +44,61 @@ mem_append() {
   printf '%s\n' "- [$(date -u +%Y-%m-%d)] $text" >> "$path"
 }
 
+# Build a compact navigation page without copying the memory bodies into the
+# index. Memory entries use the date-prefixed format written by mem_append.
+mem_file_stats() {
+  awk '
+    /^- \[[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]\]/ {
+      count++
+      date = substr($0, 4, 10)
+      if (date > latest) latest = date
+    }
+    END {
+      if (latest == "") latest = "none"
+      printf "%d|%s\n", count + 0, latest
+    }
+  ' "$1"
+}
+
+mem_index() {
+  local dir="$1" repo_file="$2" index_file="$dir/MEMORY.md"
+  local file rel stats count latest file_count=0 total_entries=0 latest_entry=""
+  local generated today
+
+  mkdir -p "$dir" || return 1
+  today=$(date -u +%Y-%m-%d)
+  for file in "$repo_file" "$dir"/branches/*.md; do
+    [ -f "$file" ] || continue
+    stats=$(mem_file_stats "$file")
+    count=${stats%%|*}
+    latest=${stats#*|}
+    file_count=$((file_count + 1))
+    total_entries=$((total_entries + count))
+    if [ "$latest" != "none" ] && { [ -z "$latest_entry" ] || [ "$latest" \> "$latest_entry" ]; }; then
+      latest_entry="$latest"
+    fi
+  done
+
+  if [ -z "$latest_entry" ]; then latest_entry="none"; fi
+  generated="$today"
+  {
+    printf '# Durable memory index\n\n'
+    printf 'Generated: %s\n' "$generated"
+    printf 'Files: %s\n' "$file_count"
+    printf 'Entries: %s\n' "$total_entries"
+    printf 'Latest entry: %s\n\n' "$latest_entry"
+    for file in "$repo_file" "$dir"/branches/*.md; do
+      [ -f "$file" ] || continue
+      stats=$(mem_file_stats "$file")
+      count=${stats%%|*}
+      latest=${stats#*|}
+      rel=${file#"$dir"/}
+      printf -- '- [[%s]] — %s entries; latest %s\n' "$rel" "$count" "$latest"
+    done
+  } > "$index_file" || return 1
+  printf '%s\n' "$index_file"
+}
+
 cmd_mem() {
   local subcommand="${1-}"
   shift || true
@@ -95,6 +150,10 @@ cmd_mem() {
       printf 'recorded in %s\n' "$repo_file"
       ;;
 
+    index)
+      mem_index "$dir" "$repo_file"
+      ;;
+
     path)
       printf '%s\n' "$dir"
       ;;
@@ -122,7 +181,7 @@ cmd_mem() {
       ;;
 
     *)
-      printf 'usage: cmd_mem {show [limit]|note "<text>"|fact "<text>"|path|reap}\n' >&2
+      printf 'usage: cmd_mem {show [limit]|index|note "<text>"|fact "<text>"|path|reap}\n' >&2
       return 2
       ;;
   esac

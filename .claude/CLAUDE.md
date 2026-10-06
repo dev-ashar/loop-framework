@@ -45,3 +45,5 @@ The outer Claude Code orchestrator uses `claude-opus-5-5` at low effort. Opus re
 ## Working rules
 
 Prefer the simplest complete change. Preserve public behavior unless the user approves a break. Report blockers, uncovered scope, and checks not run. Use active voice and sentences under 20 words.
+
+Every commit must end with trailers `Agent: <role>` and `Why: <one line>`.

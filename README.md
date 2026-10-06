@@ -80,7 +80,7 @@ The job DAG schema lives in `templates/job-dag.schema.json`.
 
 Current work state lives in `.loops/`.
 Durable repository facts live in `.loops-mem/`.
-Use `loops mem note` for branch work and `loops mem fact` for repository facts.
+Use `loops mem note` for branch work and `loops mem fact` for repository facts. Run `loops mem index` to regenerate `.loops-mem/MEMORY.md`, a linked summary with entry counts and latest dates.
 
 If an installed link is missing, run `bash install.sh` from this clone.
 If a model is unavailable, select an available model and retry.
