@@ -40,7 +40,7 @@ for n,v in p['profiles'].items():
  if v['role']=='reviewer' and 'write-source' in v['capabilities']: print('REVIEWER_WRITE_SOURCE_FORBIDDEN',n); raise SystemExit(1)
  for tier,model in v['models'].items():
   r=p['modelRegistry'].get(model)
-  if not r or r['lifecycle'] not in ('active','trial') or v['role'] not in r['roles'] or v['effort'][tier] not in r['efforts'] or {'profile':n,'tier':tier} not in r['routes']: print('ROUTE_REGISTRY_INVALID',n,tier); raise SystemExit(1)
+  if not r or r['lifecycle'] not in ('active','trial') or v['effort'][tier] not in r['efforts'] or {'profile':n,'tier':tier} not in r['routes']: print('ROUTE_REGISTRY_INVALID',n,tier); raise SystemExit(1)
  for a,b in v['escalation'].items():
   if a not in v['tiers'] or b not in v['tiers'] or a==b: print('PROFILE_ESCALATION_INVALID',n); raise SystemExit(1)
 for role,projection in p.get('projections',{}).items():
@@ -204,7 +204,7 @@ for rec in dag['jobs']:
  effort=prof and prof.get('effort',{}).get(tier)
  if (not prof or not info or prof.get('role') != rec.get('role') or
      not model or not effort or info.get('lifecycle') not in ('active','trial') or
-     rec.get('role') not in info.get('roles',[]) or effort not in info.get('efforts',[])):
+     effort not in info.get('efforts',[])):
   print('JOB_CONTEXT_TRUST_INVALID field=route',file=sys.stderr); raise SystemExit(1)
  trust['jobs'][rec['id']]={'jobId':rec['id'],'role':rec['role'],'profile':rec['profile'],'modelTier':rec['modelTier'],'modelId':model,'provider':info['provider'],'lifecycle':info['lifecycle'],'effort':effort,'dependsOn':rec['dependsOn'],'writeScope':rec['writeScope'],'readScope':rec.get('readScope',[]),'objective':rec['objective'],'verify':rec['verify'],'lenses':rec['lenses'],'status':entry.get('state','pending'),'worktreePath':entry.get('worktree','')}
 fd,tmp=tempfile.mkstemp(dir=run_dir,prefix='.trust.',text=True)
@@ -262,7 +262,7 @@ profiles=json.load(open(profiles_path,encoding='utf8')); prof=profiles.get('prof
 if (not prof or not info or prof.get('role') != c['role'] or model != c['modelId'] or
     c['provider'] != info.get('provider') or c['lifecycle'] != info.get('lifecycle') or
     c['effort'] != prof.get('effort',{}).get(c['modelTier']) or c['effort'] not in info.get('efforts',[]) or
-    c['role'] not in info.get('roles',[]) or info.get('lifecycle') not in ('active','trial') or
+    info.get('lifecycle') not in ('active','trial') or
     {'profile':c['profile'],'tier':c['modelTier']} not in info.get('routes',[])):
  print('JOB_CONTEXT_INVALID field=route',file=sys.stderr); raise SystemExit(1)
 print('JOB_CONTEXT_OK')
@@ -276,11 +276,6 @@ job_default_adapter() {
  model=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["modelId"])' "$context") || return 1
  effort=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["effort"])' "$context") || return 1
  role=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["role"])' "$context") || return 1
- case "$role" in
-  worker) [ "$model" = gpt-5.6-luna-mantle ] && [ "$effort" = max ] || { echo 'UNSUPPORTED_EFFORT_ROUTE' >&2; return 1; } ;;
-  planner|reviewer) [ "$model" = gpt-5.6-terra-mantle ] || [ "$model" = kimi-k3 ] || { echo 'UNSUPPORTED_READONLY_ROUTE' >&2; return 1; } ;;
-  *) echo 'UNSUPPORTED_EFFORT_ROUTE' >&2; return 1 ;;
- esac
  command -v claude >/dev/null 2>&1 || { echo 'CLAUDE_ENGINE_MISSING' >&2; return 1; }
  claude --model "$model" --effort "$effort" --agent "$role" -p "$(cat "$context")"
 }

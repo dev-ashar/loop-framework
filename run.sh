@@ -246,6 +246,61 @@ case "$cmd" in
     errors=0
     basename_target=$(basename "$target")
 
+    # Check every agent projection against the central registry.
+    if [ "$basename_target" != "log.md" ]; then
+      profile_file="${LOOPS_PROFILES_FILE:-$SCRIPT_DIR/templates/job-profiles.json}"
+      agents_dir="${LOOPS_AGENTS_DIR:-$SCRIPT_DIR/.claude/agents}"
+      frontmatter_result=$(python3 - "$profile_file" "$agents_dir" <<'PY2'
+import json, os, re, sys
+profiles_path, agents_dir = sys.argv[1:]
+try:
+    registry = json.load(open(profiles_path, encoding="utf-8"))
+except (OSError, ValueError) as exc:
+    print("lint: registry unreadable: " + str(exc))
+    raise SystemExit(1)
+errors = 0
+for role, projection in registry.get("projections", {}).items():
+    profile = registry.get("profiles", {}).get(projection.get("profile"), {})
+    tier = projection.get("tier")
+    expected_model = profile.get("models", {}).get(tier)
+    expected_effort = profile.get("effort", {}).get(tier)
+    path = os.path.join(agents_dir, role + ".md")
+    try:
+        lines = open(path, encoding="utf-8").read().splitlines()
+    except OSError:
+        print(f"lint: agent frontmatter missing: {path}")
+        errors += 1
+        continue
+    if not lines or lines[0].strip() != "---":
+        print(f"lint: agent frontmatter invalid: {path}")
+        errors += 1
+        continue
+    try:
+        end = next(i for i in range(1, len(lines)) if lines[i].strip() == "---")
+    except StopIteration:
+        print(f"lint: agent frontmatter unterminated: {path}")
+        errors += 1
+        continue
+    fields = {}
+    for line in lines[1:end]:
+        match = re.match(r"^\s*([A-Za-z][A-Za-z0-9_-]*):\s*(.*?)\s*$", line)
+        if match:
+            fields[match.group(1)] = match.group(2)
+    if fields.get("model") != expected_model:
+        print(f"lint: {path} model differs from registry (want {expected_model})")
+        errors += 1
+    if fields.get("effort") != expected_effort:
+        print(f"lint: {path} effort differs from registry (want {expected_effort})")
+        errors += 1
+if errors:
+    raise SystemExit(1)
+PY2
+      ) || {
+        printf '%s\n' "$frontmatter_result"
+        errors=$((errors + 1))
+      }
+    fi
+
     if [ "$basename_target" = "log.md" ]; then
       # Log format validation (criterion 13)
       while IFS=: read -r linenum line; do
@@ -460,6 +515,12 @@ case "$cmd" in
     . "$SCRIPT_DIR/lib/engine.sh"
     shift
     cmd_engine "$@"
+    ;;
+  opencode)
+    # shellcheck source=lib/opencode.sh
+    . "$SCRIPT_DIR/lib/opencode.sh"
+    shift
+    cmd_opencode "$@"
     ;;
   job)
     # Additive validated DAG commands. Legacy commands remain unchanged.
@@ -764,7 +825,7 @@ case "$cmd" in
     esac
     ;;
   *)
-    echo "usage: $0 {[no args: interactive config] | init [\"goal\"] | status | score {record|stall} | reap | lint [path] | log \"<op>\" \"<title>\" | multireport <repo-path>... | lesson {record|check} | job {validate|profiles|route|schedule} | models {list|available|set} | session {show|set} | mem {show|index|note|fact|path|reap} | engine {show|set|run} | scope-check <wt> <base> <files> | worktree {check|provision|fix|reap}}"
+    echo "usage: $0 {[no args: interactive config] | init [\"goal\"] | status | score {record|stall} | reap | lint [path] | log \"<op>\" \"<title>\" | multireport <repo-path>... | lesson {record|check} | job {validate|profiles|route|schedule} | models {list|available|set} | session {show|set} | mem {show|index|note|fact|path|reap} | engine {show|set|run} | opencode {render|sync|check} | scope-check <wt> <base> <files> | worktree {check|provision|fix|reap}}"
     exit 1
     ;;
 esac

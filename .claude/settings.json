@@ -1,6 +1,6 @@
 {
   "model": "claude-opus-5-5",
-  "effortLevel": "low",
+  "effortLevel": "high",
   "outputStyle": "terse-orchestrator",
   "hooks": {
     "PreToolUse": [

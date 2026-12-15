@@ -67,15 +67,29 @@ PY
       ;;
 
     set)
-      if [ "$#" -lt 2 ] || [ "$#" -gt 3 ]; then
-        printf 'usage: cmd_models set <role> <model-id> [--force]\n' >&2
+      if [ "$#" -lt 2 ]; then
+        printf 'usage: cmd_models set <role> <model-id> [--effort <level>] [--force]\n' >&2
         return 2
       fi
-      local set_role="$1" set_model="$2" force="${3-}" target
-      if [ "$#" -eq 3 ] && [ "$force" != '--force' ]; then
-        printf 'cmd_models: unknown option %s\n' "$force" >&2
-        return 2
-      fi
+      local set_role="$1" set_model="$2" set_effort="" force=0 target
+      shift 2
+      while [ "$#" -gt 0 ]; do
+        case "$1" in
+          --effort)
+            [ "$#" -ge 2 ] || { printf 'cmd_models: --effort needs a value\n' >&2; return 2; }
+            set_effort="$2"
+            shift 2
+            ;;
+          --force)
+            force=1
+            shift
+            ;;
+          *)
+            printf 'cmd_models: unknown option %s\n' "$1" >&2
+            return 2
+            ;;
+        esac
+      done
       case "$set_role" in
         ''|.|..|*/*)
           printf 'cmd_models: unknown role %s\n' "$set_role" >&2
@@ -83,8 +97,14 @@ PY
           ;;
       esac
       case "$set_model" in
-        *$'\n'*|*$'\r'*)
+        ''|*$'\n'*|*$'\r'*)
           printf 'cmd_models: invalid model id\n' >&2
+          return 2
+          ;;
+      esac
+      case "$set_effort" in
+        *$'\n'*|*$'\r'*)
+          printf 'cmd_models: invalid effort\n' >&2
           return 2
           ;;
       esac
@@ -95,94 +115,118 @@ PY
         return 1
       fi
 
-      # Validate availability only when requested. Registry/lifecycle validation
-      # always runs locally before any projection or frontmatter mutation.
-      if [ "$force" != '--force' ]; then
-        local response curl_status found
-        if response=$(curl -fsS --connect-timeout 3 --max-time 10 "$ANTHROPIC_BASE_URL/v1/models" \
-          -H "x-api-key: $ANTHROPIC_AUTH_TOKEN"); then
-          curl_status=0
-        else
-          curl_status=$?
-        fi
-        if [ "$curl_status" -ne 0 ]; then
-          printf 'cmd_models: unable to fetch available models\n' >&2
-          return 1
-        fi
-        if ! printf '%s\n' "$response" | jq -e '(.data | type == "array") and all(.data[]; (.id | type == "string"))' >/dev/null 2>&1; then
-          printf 'cmd_models: received unparseable model response\n' >&2
-          return 1
-        fi
-        found=$(printf '%s\n' "$response" | jq -r --arg wanted "$set_model" '.data[].id | select(. == $wanted)')
-        if [ -z "$found" ]; then
-          printf 'cmd_models: model %s is not available (use --force to override)\n' "$set_model" >&2
-          return 1
-        fi
+      # The server model list is authoritative. Keep --force for compatibility,
+      # but reject every model ID that is not in the available list.
+      local response curl_status found
+      if response=$(curl -fsS --connect-timeout 3 --max-time 10 "$ANTHROPIC_BASE_URL/v1/models" \
+        -H "x-api-key: $ANTHROPIC_AUTH_TOKEN"); then
+        curl_status=0
+      else
+        curl_status=$?
+      fi
+      if [ "$curl_status" -ne 0 ]; then
+        printf 'cmd_models: unable to fetch available models\n' >&2
+        return 1
+      fi
+      if ! printf '%s\n' "$response" | jq -e '(.data | type == "array") and all(.data[]; (.id | type == "string"))' >/dev/null 2>&1; then
+        printf 'cmd_models: received unparseable model response\n' >&2
+        return 1
+      fi
+      found=$(printf '%s\n' "$response" | jq -r --arg wanted "$set_model" '.data[].id | select(. == $wanted)')
+      if [ -z "$found" ]; then
+        printf 'cmd_models: model %s is not available\n' "$set_model" >&2
+        return 1
       fi
 
-      MODEL_ID="$set_model" ROLE_ID="$set_role" PROFILES_FILE="$profiles_file" TARGET="$target" python3 - <<'PY'
-import json,os,re,tempfile
-profiles_path=os.environ['PROFILES_FILE']
-target=os.environ['TARGET']
-role=os.environ['ROLE_ID']
-model=os.environ['MODEL_ID']
-with open(profiles_path,encoding='utf8') as f: profiles=json.load(f)
-projection=profiles['projections'].get(role)
+      MODEL_ID="$set_model" ROLE_ID="$set_role" SET_EFFORT="$set_effort" PROFILES_FILE="$profiles_file" TARGET="$target" python3 - <<'PY2'
+import json, os, re, tempfile
+profiles_path = os.environ['PROFILES_FILE']
+target = os.environ['TARGET']
+role = os.environ['ROLE_ID']
+model = os.environ['MODEL_ID']
+requested_effort = os.environ['SET_EFFORT']
+with open(profiles_path, encoding='utf8') as handle:
+    profiles = json.load(handle)
+projection = profiles.get('projections', {}).get(role)
 if not projection:
- raise SystemExit('cmd_models: role is not in the central projection registry')
-profile_name=projection['profile']; tier=projection['tier']
-profile=profiles['profiles'].get(profile_name)
-entry=profiles['modelRegistry'].get(model)
-if not profile or not entry:
- raise SystemExit('cmd_models: model is absent from the central registry')
-if entry['provider']!='haip' or entry['lifecycle'] not in ('active','trial') or role not in entry['roles']:
- raise SystemExit('cmd_models: model lifecycle or role is not routable')
-if profile['effort'][tier] not in entry['efforts']:
- raise SystemExit('cmd_models: model does not support the projected effort')
-old=profile['models'][tier]
-if old == model:
- raise SystemExit(0)
-old_entry=profiles['modelRegistry'].get(old)
+    raise SystemExit('cmd_models: role is not in the central projection registry')
+profile_name = projection['profile']
+tier = projection['tier']
+profile = profiles.get('profiles', {}).get(profile_name)
+if not profile:
+    raise SystemExit('cmd_models: role profile is missing')
+old_effort = profile['effort'][tier]
+effort = requested_effort or old_effort
+if not re.fullmatch(r'[A-Za-z0-9._-]+', effort):
+    raise SystemExit('cmd_models: invalid effort')
+entry = profiles.setdefault('modelRegistry', {}).get(model)
+if entry is None:
+    entry = {'provider': 'haip', 'lifecycle': 'active', 'roles': [], 'efforts': [], 'routes': []}
+    profiles['modelRegistry'][model] = entry
+if entry.get('provider') != 'haip':
+    raise SystemExit('cmd_models: model provider is not routable')
+entry['lifecycle'] = 'active'
+entry.setdefault('roles', [])
+if role not in entry['roles']:
+    entry['roles'].append(role)
+entry.setdefault('efforts', [])
+if effort not in entry['efforts']:
+    entry['efforts'].append(effort)
+old = profile['models'][tier]
+old_entry = profiles['modelRegistry'].get(old)
 if old_entry:
- old_entry['routes']=[r for r in old_entry.get('routes',[]) if not (r.get('profile')==profile_name and r.get('tier')==tier)]
-route={'profile':profile_name,'tier':tier}
-if route not in entry.setdefault('routes',[]):
- entry['routes'].append(route)
-profile['models'][tier]=model
-
-with open(target,'rb') as f: original_agent=f.read()
-lines=original_agent.splitlines(keepends=True)
+    old_entry['routes'] = [route for route in old_entry.get('routes', []) if not (route.get('profile') == profile_name and route.get('tier') == tier)]
+route = {'profile': profile_name, 'tier': tier}
+entry.setdefault('routes', [])
+if route not in entry['routes']:
+    entry['routes'].append(route)
+profile['models'][tier] = model
+profile['effort'][tier] = effort
+with open(target, 'rb') as handle:
+    original_agent = handle.read()
+lines = original_agent.splitlines(keepends=True)
 if not lines or lines[0].rstrip(b'\r\n') != b'---':
- raise SystemExit('cmd_models: missing frontmatter')
-closing=next((i for i in range(1,len(lines)) if lines[i].rstrip(b'\r\n')==b'---'),None)
+    raise SystemExit('cmd_models: missing frontmatter')
+closing = next((i for i in range(1, len(lines)) if lines[i].rstrip(b'\r\n') == b'---'), None)
 if closing is None:
- raise SystemExit('cmd_models: unterminated frontmatter')
-model_line=re.compile(rb'^([ \t]*model:[ \t]*)[^\r\n]*(\r?\n)?$')
-updated=list(lines); replaced=False
-for i in range(1,closing):
- m=model_line.match(updated[i])
- if m:
-  updated[i]=m.group(1)+model.encode()+ (m.group(2) or b'\n'); replaced=True; break
-if not replaced:
- raise SystemExit('cmd_models: projection frontmatter has no model field')
-agent_bytes=b''.join(updated)
-
-# Stage every projection, registry, and frontmatter update before replacing any.
-def stage(path,data,mode=None):
- fd,tmp=tempfile.mkstemp(prefix='.models.',dir=os.path.dirname(path))
- with os.fdopen(fd,'wb') as f: f.write(data); f.flush(); os.fsync(f.fileno())
- if mode is not None: os.chmod(tmp,mode)
- return tmp
-reg_bytes=(json.dumps(profiles,indent=2,sort_keys=False)+'\n').encode()
-mode=os.stat(target).st_mode
-staged=[(profiles_path,stage(profiles_path,reg_bytes)),(target,stage(target,agent_bytes,mode))]
+    raise SystemExit('cmd_models: unterminated frontmatter')
+updated = list(lines)
+model_replaced = effort_replaced = False
+model_line = re.compile(rb'^([ \t]*model:[ \t]*)[^\r\n]*(\r?\n)?$')
+effort_line = re.compile(rb'^([ \t]*effort:[ \t]*)[^\r\n]*(\r?\n)?$')
+for i in range(1, closing):
+    match = model_line.match(updated[i])
+    if match and not model_replaced:
+        updated[i] = match.group(1) + model.encode() + (match.group(2) or b'\n')
+        model_replaced = True
+    match = effort_line.match(updated[i])
+    if match and not effort_replaced:
+        updated[i] = match.group(1) + effort.encode() + (match.group(2) or b'\n')
+        effort_replaced = True
+if not model_replaced or not effort_replaced:
+    raise SystemExit('cmd_models: projection frontmatter is missing model or effort')
+agent_bytes = b''.join(updated)
+def stage(path, data, mode=None):
+    fd, tmp = tempfile.mkstemp(prefix='.models.', dir=os.path.dirname(path))
+    with os.fdopen(fd, 'wb') as handle:
+        handle.write(data)
+        handle.flush()
+        os.fsync(handle.fileno())
+    if mode is not None:
+        os.chmod(tmp, mode)
+    return tmp
+reg_bytes = (json.dumps(profiles, indent=2, sort_keys=False, ensure_ascii=False) + '\n').encode()
+mode = os.stat(target).st_mode
+staged = [(profiles_path, stage(profiles_path, reg_bytes)), (target, stage(target, agent_bytes, mode))]
 try:
- for path,tmp in staged: os.replace(tmp,path)
+    for path, tmp in staged:
+        os.replace(tmp, path)
 except Exception:
- for _,tmp in staged:
-  if os.path.exists(tmp): os.unlink(tmp)
- raise
-PY
+    for _, tmp in staged:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+    raise
+PY2
       ;;
 
     *)

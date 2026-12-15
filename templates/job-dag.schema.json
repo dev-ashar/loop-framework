@@ -24,16 +24,19 @@
           "readScope": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"type": "string"}},
           "objective": {"type": "string", "minLength": 1, "maxLength": 2048, "pattern": "^\\S(?:.*\\S)?$"},
           "verify": {"type": "string", "minLength": 1, "maxLength": 1024},
-          "lenses": {"type": "array", "maxItems": 8, "uniqueItems": true, "items": {"type": "string"}}
+          "lenses": {"type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true, "items": {"type": "string"}}
         },
         "allOf": [
           {
-            "if": {"properties": {"role": {"const": "worker"}}},
-            "then": {"properties": {"writeScope": {"minItems": 1}, "lenses": {"minItems": 1}}}
+            "if": {"not": {"properties": {"role": {"const": "reviewer"}}}},
+            "then": {"properties": {"writeScope": {"minItems": 1}}}
           },
           {
             "if": {"properties": {"role": {"const": "reviewer"}}},
-            "then": {"properties": {"writeScope": {"maxItems": 0}, "readScope": {"minItems": 1}, "lenses": {"minItems": 1}}}
+            "then": {
+              "required": ["readScope"],
+              "properties": {"writeScope": {"maxItems": 0}, "readScope": {"minItems": 1}}
+            }
           }
         ]
       }

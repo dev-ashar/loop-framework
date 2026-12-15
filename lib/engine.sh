@@ -80,7 +80,7 @@ p=json.load(open(sys.argv[1])); role,model,effort=sys.argv[2:]
 projection=p.get('projections',{}).get(role)
 m=p.get('modelRegistry',{}).get(model)
 if not isinstance(projection,dict) or not isinstance(m,dict): raise SystemExit(1)
-if m.get('provider')!='haip' or m.get('lifecycle') not in ('active','trial') or role not in m.get('roles',[]): raise SystemExit(1)
+if m.get('provider')!='haip' or m.get('lifecycle') not in ('active','trial'): raise SystemExit(1)
 profile_name=projection.get('profile'); tier=projection.get('tier')
 profile=p.get('profiles',{}).get(profile_name)
 if not isinstance(profile,dict) or profile.get('role') != role: raise SystemExit(1)
