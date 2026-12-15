@@ -26,32 +26,15 @@ Reinstall after moving the clone to repair links.
 
 ## Team
 
-| Role | Model | Use |
-|---|---|---|
-| `explorer` | `gemini-3.1-flash-lite` | Map code, tests, dependencies, and read-only Git history. |
-| `architect` | `kimi-k3` (trial) | Define scope and choose acceptance checks. Never implement. |
-| `worker` | `gpt-5.6-luna-mantle` (max) | Implement one scoped assignment. |
-| `reviewer` | `gpt-5.6-terra-mantle` (default), `kimi-k3` (trial) | Independently test and challenge completed work. |
-| `planner` (trial) | `kimi-k3` | Conditional planning capability when boundaries remain unclear. |
-| `merge` | `gpt-5.6-terra-mantle` | Integrate approved parallel branches. |
+Roles: `orchestrator`, `explorer`, `worker`, `reviewer`, `merge`, optional `architect`, and `task-lead`. `planner` is deprecated. Role definitions live in `.claude/agents/<role>.md`.
 
-All AI routes use HAIP. Candidate models remain unroutable. `gpt-5.6-sol-mantle`
-and `claude-opus-5` are retired. OMP remains optional and experimental.
+Set models with `loops models set <role> <model>`. Run `loops models list` to see routes. The registry `templates/job-profiles.json` is the source of truth.
 
-## Routing guide
+Run `job orchestrate` before dispatching parallel workers. It rejects overlapping write scopes before workers start.
 
-Choose the smallest route that fits the request.
+## Fan-out
 
-| Situation | Route |
-|---|---|
-| Known one-file change | `worker → reviewer` |
-| Unfamiliar repository | `explorer → worker → reviewer` |
-| Unclear scope or interface | `explorer → architect → worker → reviewer` |
-| Parallel approved work | `explorer → architect → workers → reviewers → merge` |
-
-The worker never reviews its own result.
-The reviewer runs checks before approval.
-The merge role stops on conflicts.
+Use the `fanout` skill when a task needs a task-lead session to split independent work and collect results.
 
 ## Daily use
 
@@ -67,8 +50,6 @@ It asks before destructive actions, outward actions, or goal changes.
 
 ## Configuration
 
-`loops models list` shows the configured role roster.
-`loops models set <role> <model>` changes a role model.
 `loops session set <model>` changes the session model and its context window for this repository.
 Add `--user` to change the global default in `~/.claude/settings.json`.
 

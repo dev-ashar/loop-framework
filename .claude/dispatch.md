@@ -1,25 +1,17 @@
 # Capability dispatch
 
 Use the smallest team that can complete the work.
+Use `.claude/agents/<role>.md` for role definitions.
 
-| Task | Role | Model | Tools |
-|---|---|---|---|
-| Repository mapping and read-only research | `explorer` | `gemini-3.1-flash-lite` | Read, Grep, Glob, Bash |
-| Design, contracts, and plan review | `architect` | `kimi-k3` (trial) | Read, Grep, Glob, Bash |
-| Scoped implementation | `worker` | `gpt-5.6-luna-mantle` | full |
-| Independent verification | `reviewer` | `gpt-5.6-terra-mantle` | full |
-| Branch integration and conflicts | `merge` | `gpt-5.6-terra-mantle` | full |
+Set models with `loops models set <role> <model>`. Run `loops models list` to see routes. The registry `templates/job-profiles.json` is the source of truth.
 
 ## Route selection
 
 1. Use `explorer` before changing an unfamiliar repository.
 2. Keep `explorer` on locating and mapping. Route full schema extraction,
    multi-file summary, and cross-pull-request synthesis to a read-only `worker`.
-3. Treat investigation as delegated work, not orchestrator work. List every question
-   first, send the whole list to one read-only `worker`, and read only the answers.
-   Follow up yourself only on a genuine surprise. This covers data, logs, and history,
-   not just source code.
-4. Use `architect` when requirements, scope, or acceptance checks are unclear.
+3. The orchestrator may read about 3 files or 200 lines. Delegate sweeps, long files, history, tests, and multi-file edits.
+4. Use `architect` for big designs or an explicit design challenge.
 5. Give each `worker` exact files, acceptance checks, and one verify command.
 6. Dispatch a fresh `reviewer` after correctness-critical or multi-file work.
 7. Use `merge` only after workers and reviewers approve parallel branches.
@@ -43,18 +35,8 @@ The parallel route adds `merge` after each branch passes review.
 ## Job configuration
 
 Job profiles map each role to supported capabilities and model tiers.
-The DAG schema accepts the five named roles and explicit dependencies.
+The DAG schema validates declared roles and explicit dependencies.
 Workers require an exact `writeScope` and `verify` command.
 Reviewers require one or more evaluation lenses.
 
-Do not require fixed stages, envelopes, traces, correlation identifiers, or report validators.
-Use plain reports with changed files, commands, results, and blockers.
-
-## Model routing
-
-Workers run on `gpt-5.6-luna-mantle` at max effort. The outer Claude Code
-orchestrator uses `claude-opus-5-5` at low effort and never implements.
-
-Architecture uses the Kimi K3 trial route as the conditional planner capability. Opus 5.5 remains the low-effort outer orchestrator and never appears in job roles.
-Kimi K3 is trial-only for planning and review. Reviewers use `gpt-5.6-terra-mantle` by default, with Kimi K3 as the trial route. Candidate models
-are not routable. Sol and Opus 5 are retired.
+Return the formats defined in each agent file. Do not require fixed stages, envelopes, traces, correlation identifiers, or report validators.
