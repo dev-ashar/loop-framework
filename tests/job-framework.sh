@@ -9,6 +9,15 @@ expect_ok(){ local n=$1; shift; if "$@" >/dev/null 2>&1; then ok; else bad "$n";
 expect_fail(){ local n=$1; shift; if "$@" >/dev/null 2>&1; then bad "$n accepted"; else ok; fi; }
 expect_token(){ local n=$1 token=$2; shift 2; local out; out=$($@ 2>&1); local rc=$?; if [ $rc -ne 0 ] && printf '%s\n' "$out" | grep -Fq "$token"; then ok; else bad "$n token=$token output=$out"; fi; }
 [ "$(bash run.sh job profiles 2>/dev/null)" = PROFILE_OK ] && ok || bad profiles
+# Empty and incomplete registries must fail closed.
+t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+printf '{}' > "$t/empty.json"
+expect_fail empty-registry env LOOPS_PROFILES_FILE="$t/empty.json" bash run.sh job profiles
+jq 'del(.projections.worker)' templates/job-profiles.json > "$t/missing-worker.json"
+mkdir -p "$t/agents"
+for role in architect explorer merge reviewer worker; do cp ".claude/agents/$role.md" "$t/agents/$role.md"; done
+rm "$t/agents/worker.md"
+expect_fail missing-projection env LOOPS_PROFILES_FILE="$t/missing-worker.json" LOOPS_AGENTS_DIR="$t/agents" bash run.sh job profiles
 
 t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
 cat > "$t/valid.json" <<'JSON'

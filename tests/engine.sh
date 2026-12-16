@@ -17,14 +17,23 @@ printf 'argv=%q\n' "$@" > "$OMP_CAPTURE"
 printf '{"type":"turn_end","status":"completed"}\n'
 SH
 chmod +x "$mock/omp"
+cat > "$mock/curl" <<'SH'
+#!/usr/bin/env bash
+printf '%s\n' '{"data":[{"id":"claude-opus-5-5"},{"id":"gpt-5.6-luna-mantle"},{"id":"gpt-5.6-terra-mantle"},{"id":"gemini-3.1-flash-lite"},{"id":"kimi-k3"}]}'
+SH
+chmod +x "$mock/curl"
 mkdir -p .loops
 printf omp > "$state"
 PATH="$mock:$PATH" ANTHROPIC_BASE_URL=https://haip.test ANTHROPIC_AUTH_TOKEN=fake OMP_MODELS_TEMPLATE="$root/templates/omp/models.yml.template" bash -c '. lib/engine.sh; cmd_engine run --dry-run worker hi' | grep -q 'no-session' || fail=$((fail+1))
 PATH="$mock:$PATH" ANTHROPIC_BASE_URL=https://haip.test ANTHROPIC_AUTH_TOKEN=fake OMP_CAPTURE="$mock/worker.capture" OMP_MODELS_TEMPLATE="$root/templates/omp/models.yml.template" bash -c '. lib/engine.sh; cmd_engine run worker hi' | grep -q completed || fail=$((fail+1))
-# Worker routing remains functional and OMP rejects non-worker routes.
+# Worker routing remains functional, and OMP accepts any gateway-available model.
 grep -q '^argv=--model$' "$mock/worker.capture" || fail=$((fail+1))
 grep -q '^argv=haip/gpt-5.6-luna-mantle$' "$mock/worker.capture" || fail=$((fail+1))
-if PATH="$mock:$PATH" ANTHROPIC_BASE_URL=https://haip.test ANTHROPIC_AUTH_TOKEN=fake OMP_MODELS_TEMPLATE="$root/templates/omp/models.yml.template" bash -c '. lib/engine.sh; cmd_engine run planner hi' >/dev/null 2>&1; then fail=$((fail+1)); fi
+PATH="$mock:$PATH" ANTHROPIC_BASE_URL=https://haip.test ANTHROPIC_AUTH_TOKEN=fake OMP_CAPTURE="$mock/planner.capture" OMP_MODELS_TEMPLATE="$root/templates/omp/models.yml.template" OMP_MODEL_ID=kimi-k3 bash -c '. lib/engine.sh; cmd_engine run planner hi' >/dev/null 2>&1 || fail=$((fail+1))
+grep -q '^argv=haip/kimi-k3$' "$mock/planner.capture" || fail=$((fail+1))
+# The OMP adapter uses the requested tier effort, not the primary tier effort.
+PATH="$mock:$PATH" ANTHROPIC_BASE_URL=https://haip.test ANTHROPIC_AUTH_TOKEN=fake OMP_CAPTURE="$mock/architect.capture" OMP_MODELS_TEMPLATE="$root/templates/omp/models.yml.template" OMP_MODEL_ID=claude-opus-5-5 bash -c '. lib/engine.sh; cmd_engine run architect hi' >/dev/null 2>&1 || fail=$((fail+1))
+grep -A1 '^argv=--effort$' "$mock/architect.capture" | grep -q '^argv=medium$' || fail=$((fail+1))
 # Native Claude execution validates the frontmatter route before launching.
 cat > "$mock/claude" <<'SH'
 #!/usr/bin/env bash

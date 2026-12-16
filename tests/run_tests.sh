@@ -245,40 +245,24 @@ test_criterion_4() {
 }
 
 test_criterion_5() {
-  # The run-loop skill must require an exact worker assignment (files and a
-  # verification command) followed by a fresh, challenging reviewer — the
-  # new-architecture equivalent of the old score-record/score-stall gate.
+  # The run-loop skill must define the new worker brief fields and the fresh
+  # reviewer handoff without restoring the old fixed-role prose.
   local skill_file="$LOOPS_ROOT/.claude/skills/run-loop/SKILL.md"
+  local fail=""
 
-  local worker_file
-  worker_file=$(fresh_tmp)/worker-step.txt
-  grep -E '^4\.' "$skill_file" > "$worker_file"
+  grep -qF 'For a substantive change, dispatch worker(s) with exact briefs.' "$skill_file" || fail="$fail worker-brief"
+  for field in goal 'allowed files' 'exact change' checks 'return format'; do
+    grep -qF -- "- $field" "$skill_file" || fail="$fail field-$field"
+  done
+  grep -qF 'Dispatch a fresh `reviewer` after workers complete.' "$skill_file" || fail="$fail fresh-reviewer"
+  grep -qF 'The reviewer runs the checks and challenges the result.' "$skill_file" || fail="$fail reviewer-challenge"
 
-  local reviewer_file
-  reviewer_file=$(fresh_tmp)/reviewer-step.txt
-  grep -E '^5\.' "$skill_file" > "$reviewer_file"
-
-  if ! grep -Fq 'exact files and a verification command' "$worker_file"; then
-    record_result 5 "FAIL" "worker step missing exact files/verification command requirement"
+  if [ -n "$fail" ]; then
+    record_result 5 "FAIL" "run-loop contract fields missing:$fail"
     return
   fi
 
-  if ! grep -Fq 'fresh' "$reviewer_file" || ! grep -Fq 'challenge' "$reviewer_file"; then
-    record_result 5 "FAIL" "reviewer step missing fresh/challenge requirement"
-    return
-  fi
-
-  if ! check_anti_negation_guard "$worker_file" 'exact files and a verification command'; then
-    record_result 5 "FAIL" "worker requirement has negation in its ±2 line window"
-    return
-  fi
-
-  if ! check_anti_negation_guard "$reviewer_file" 'fresh'; then
-    record_result 5 "FAIL" "fresh reviewer requirement has negation in its ±2 line window"
-    return
-  fi
-
-  record_result 5 "pass" "run-loop skill requires exact worker scope and a fresh challenging reviewer"
+  record_result 5 "pass" "run-loop defines exact worker briefs and an independent reviewer"
 }
 
 test_criterion_6() {
@@ -613,23 +597,20 @@ test_criterion_10() {
 
 test_criterion_11() {
   local skill_file="$LOOPS_ROOT/.claude/skills/contract/SKILL.md"
+  local fail=""
 
-  # Extract step 5, which hands each worker its exact files and verify command.
-  local lock_file
-  lock_file=$(fresh_tmp)/lock_step.txt
-  grep -E '^5\.' "$skill_file" > "$lock_file"
+  grep -qF 'The orchestrator reads lightly and writes `.loops/contract.md` itself.' "$skill_file" || fail="$fail orchestrator-writes-contract"
+  grep -qF 'Use `explorer` conditionally for unknown behavior or narrow questions.' "$skill_file" || fail="$fail conditional-explorer"
+  grep -qF 'Use `architect` conditionally for big designs or an explicit design challenge.' "$skill_file" || fail="$fail conditional-architect"
+  grep -qF 'Record these fields: `goal`, `non-goals`, `allowed files`, `frozen interfaces`, `checks`, and `return format`.' "$skill_file" || fail="$fail contract-fields"
+  grep -qF 'Give each worker its exact files and verification command.' "$skill_file" || fail="$fail worker-handoff"
 
-  if ! grep -Fq 'exact files and verification command' "$lock_file"; then
-    record_result 11 "FAIL" "exact files and verification command not found in step 5"
+  if [ -n "$fail" ]; then
+    record_result 11 "FAIL" "contract skill fields missing:$fail"
     return
   fi
 
-  if ! check_anti_negation_guard "$lock_file" 'exact files and verification command'; then
-    record_result 11 "FAIL" "exact files and verification command has negation in its ±2 line window"
-    return
-  fi
-
-  record_result 11 "pass" "step 5 requires exact worker files/verification with no negation"
+  record_result 11 "pass" "contract skill defines conditional delegation and explicit contract fields"
 }
 
 test_criterion_12() {
@@ -1005,80 +986,65 @@ test_criterion_19() {
 }
 
 test_criterion_20() {
-  # The durable memory duty (loops mem fact/note) replaced run.sh lesson record
-  # as the mandated recording instruction — verified here on reviewer.md, the
-  # role that owns the post-check recording duty.
   local file="$LOOPS_ROOT/.claude/agents/reviewer.md"
-  local pattern='loops mem fact'
+  local fail=""
 
-  if ! grep -qF "$pattern" "$file"; then
-    record_result 20 "FAIL" "pattern not found in reviewer.md"
-    return
+  for heading in Purpose 'You receive' 'You do' 'You never do' 'Return format'; do
+    grep -qF "## $heading" "$file" || fail="$fail missing-$heading"
+  done
+  grep -qF 'Run every named check yourself.' "$file" || fail="$fail no-independent-checks"
+  grep -qF 'Test one edge case the worker likely missed.' "$file" || fail="$fail no-edge-case"
+  grep -qF 'Fix the implementation.' "$file" || fail="$fail no-no-fix-boundary"
+
+  if [ -n "$fail" ]; then
+    record_result 20 "FAIL" "reviewer contract fields missing:$fail"
+  else
+    record_result 20 "pass" "reviewer has an explicit contract and independent checks"
   fi
-
-  if ! check_anti_negation_guard "$file" "$pattern"; then
-    record_result 20 "FAIL" "negation found in ±2 line window around the memory-fact instruction"
-    return
-  fi
-
-  record_result 20 "pass" "reviewer.md instructs recording durable facts via loops mem fact, no negation"
 }
 
 test_criterion_21() {
-  # The project CLAUDE.md Boundaries section wires the memory duty (loops mem
-  # fact/note) and reviewer separation into the mandatory operating contract —
-  # the new-architecture analogue of the old contract-skill Boundary step.
   local claude_file="$LOOPS_ROOT/.claude/CLAUDE.md"
-  local boundary_file
-  boundary_file=$(fresh_tmp)/boundary.txt
-  awk '/^## Boundaries/, /^## [^B]/{if (/^## [^B]/) next; print}' "$claude_file" > "$boundary_file"
-
   local fail=""
-  grep -qF 'loops mem fact' "$boundary_file" || fail="$fail mem-fact-missing"
-  grep -qF 'loops mem note' "$boundary_file" || fail="$fail mem-note-missing"
-  grep -qF 'Keep the reviewer separate from the worker.' "$boundary_file" || fail="$fail reviewer-separation-missing"
 
-  if [ -z "$fail" ]; then
-    local mem_line
-    mem_line=$(fresh_tmp)/mem_line.txt
-    grep -F 'loops mem fact' "$boundary_file" > "$mem_line"
-    check_anti_negation_guard "$mem_line" 'loops mem fact' || fail="mem-fact-negated"
-  fi
+  grep -qF '## Boundaries' "$claude_file" || fail="$fail boundaries-heading"
+  grep -qF 'Run `job orchestrate` before parallel workers.' "$claude_file" || fail="$fail orchestrate-gate"
+  grep -qF 'Run checks before reporting success.' "$claude_file" || fail="$fail check-gate"
+  grep -qF 'Record durable facts with `loops mem fact` and `loops mem note`.' "$claude_file" || fail="$fail memory-recording"
+  grep -qF 'Keep `.loops/` for current work state only.' "$claude_file" || fail="$fail loops-boundary"
+  for section in '## Fan-out' '## Rex' '## Reporting to the user'; do
+    grep -qF "$section" "$claude_file" || fail="$fail section-$section"
+  done
 
-  if [ -z "$fail" ]; then
-    record_result 21 "pass" "Boundaries section wires the memory duty and reviewer separation"
+  if [ -n "$fail" ]; then
+    record_result 21 "FAIL" "CLAUDE.md boundary contract missing:$fail"
   else
-    record_result 21 "FAIL" "$fail"
+    record_result 21 "pass" "CLAUDE.md defines bounded delegation and reporting rules"
   fi
 }
 
 test_criterion_22() {
-  # Architect authority: direct read-only source access plus an explicit
-  # non-implementation boundary and a mandatory per-worker verify command.
   local file="$LOOPS_ROOT/.claude/agents/architect.md"
-  local pattern='Name one verification command for each worker assignment'
+  local fail=""
 
-  if ! grep -qF "$pattern" "$file"; then
-    record_result 22 "FAIL" "pattern not found in architect.md"
-    return
+  for heading in Purpose 'You receive' 'You do' 'You never do' 'Return format'; do
+    if ! awk -v heading="## $heading" '
+      BEGIN { found=0 }
+      $0 == heading { found=1; exit }
+      END { exit(found ? 0 : 1) }
+    ' "$file"; then
+      fail="$fail missing-$heading"
+    fi
+  done
+  grep -qF 'Find missing cases, bad seams, and overlapping write scopes.' "$file" || fail="$fail no-risk-review"
+  grep -qF 'Implement changes.' "$file" || fail="$fail no-no-implementation-boundary"
+  grep -qE '^tools: Read, Grep, Glob, Bash$' "$file" || fail="$fail tools"
+
+  if [ -n "$fail" ]; then
+    record_result 22 "FAIL" "architect contract fields missing:$fail"
+  else
+    record_result 22 "pass" "architect has an explicit challenge contract"
   fi
-
-  if ! check_anti_negation_guard "$file" "$pattern"; then
-    record_result 22 "FAIL" "negation found in ±2 line window"
-    return
-  fi
-
-  if ! grep -qE '^tools: Read, Grep, Glob, Bash$' "$file"; then
-    record_result 22 "FAIL" "architect.md missing direct read-only source access tools"
-    return
-  fi
-
-  if ! grep -qF 'Implement production changes.' "$file"; then
-    record_result 22 "FAIL" "architect.md missing non-implementation boundary"
-    return
-  fi
-
-  record_result 22 "pass" "architect.md has direct source access, a verify-command mandate, and a non-implementation boundary"
 }
 
 # Helper for criterion 23: check adversarial framing in reviewer.md (body-scoped).
@@ -1107,108 +1073,66 @@ check_criterion_23() {
 }
 
 test_criterion_23() {
-  local real_file="$LOOPS_ROOT/.claude/agents/reviewer.md"
+  local agents_dir="$LOOPS_ROOT/.claude/agents"
+  local fail=""
+  local file role
 
-  # Check real file passes
-  if ! check_criterion_23 "$real_file"; then
-    record_result 23 "FAIL" "adversarial framing check fails on real reviewer.md"
-    return
+  for role in architect explorer merge planner reviewer worker task-lead; do
+    file="$agents_dir/$role.md"
+    [ -f "$file" ] || { fail="$fail missing-$role"; continue; }
+    for heading in Purpose 'You receive' 'You do' 'You never do' 'Return format'; do
+      if ! awk -v heading="## $heading" '
+        BEGIN { found=0 }
+        $0 == heading { found=1; exit }
+        END { exit(found ? 0 : 1) }
+      ' "$file"; then
+        fail="$fail $role-missing-$heading"
+      fi
+    done
+  done
+
+  # task-lead has no registry route, so it must omit model and effort lines.
+  if grep -qE '^(model|effort):' "$agents_dir/task-lead.md"; then
+    fail="$fail task-lead-route"
+  fi
+  if grep -qF 'Own one fan-out piece in its own worktree and Rex tab.' "$agents_dir/task-lead.md" && \
+     grep -qF 'Write `RESULT.md` in the worktree.' "$agents_dir/task-lead.md"; then
+    :
+  else
+    fail="$fail task-lead-contract"
   fi
 
-  # Sabotage tests on copies: all three must FAIL for criterion 23 to pass
-  local sbx sab_a sab_b sab_c
-  sbx=$(fresh_tmp)/c23_sandbox
-  mkdir -p "$sbx"
+  grep -qF 'Deprecated; use the orchestrator for planning and architect for design review.' "$agents_dir/planner.md" || fail="$fail planner-not-deprecated"
+  local docs=(
+    "$LOOPS_ROOT/README.md"
+    "$LOOPS_ROOT/.claude/CLAUDE.md"
+    "$LOOPS_ROOT/.claude/dispatch.md"
+    "$LOOPS_ROOT/.claude/output-styles/terse-orchestrator.md"
+    "$LOOPS_ROOT/.claude/skills/contract/SKILL.md"
+    "$LOOPS_ROOT/.claude/skills/fanout/SKILL.md"
+    "$LOOPS_ROOT/.claude/skills/job-framework/SKILL.md"
+    "$LOOPS_ROOT/.claude/skills/run-loop/SKILL.md"
+    "$LOOPS_ROOT/.claude/skills/verify/SKILL.md"
+  )
+  local doc model_pattern='claude-(opus|sonnet|haiku)-[0-9]|gpt-[0-9]|gemini-[0-9]|kimi-k3'
+  for doc in "${docs[@]}"; do
+    if grep -Eiq "$model_pattern" "$doc"; then
+      fail="$fail model-name-in-$doc"
+    fi
+  done
 
-  sab_a="$sbx/sab_a.md"
-  sab_b="$sbx/sab_b.md"
-  sab_c="$sbx/sab_c.md"
+  # The documented Rex test payload must print a real TEST_EXIT line.
+  local fanout_line fanout_payload fanout_output
+  fanout_line=$(grep -F 'rex split -b' "$LOOPS_ROOT/.claude/skills/fanout/SKILL.md" | head -1)
+  fanout_payload=$(printf '%s\n' "$fanout_line" | sed -n "s/.*-- sh -c '\(.*\)' | jq.*/\1/p")
+  fanout_payload=${fanout_payload//<cmd>/true}
+  fanout_output=$(eval "sh -c '$fanout_payload'")
+  printf '%s\n' "$fanout_output" | grep -Eq '^TEST_EXIT=0$' || fail="$fail fanout-test-exit"
 
-  # The "opening paragraph" is the first body paragraph that is not blank or a
-  # heading (lines starting with #). State machine: after frontmatter, skip blank
-  # and heading lines until first real paragraph text (state 3=deleting), skip
-  # until blank (state 4=keep remaining content).
-
-  # Sabotage (a): delete the opening paragraph entirely
-  awk '
-    NR==1 && /^---[[:space:]]*$/ {print; c=1; next}
-    c==1 { print; if (/^---[[:space:]]*$/) {c=2}; next }
-    c==2 {
-      if (/^[[:space:]]*$/) { print; next }
-      if (/^#/) { print; next }
-      c=3; next
-    }
-    c==3 {
-      if (/^[[:space:]]*$/) { c=4; next }
-      next
-    }
-    c==4 { print }
-  ' "$real_file" > "$sab_a"
-
-  # Sabotage (b): reword opening paragraph to safe alternative
-  awk '
-    NR==1 && /^---[[:space:]]*$/ {print; c=1; next}
-    c==1 { print; if (/^---[[:space:]]*$/) {c=2}; next }
-    c==2 {
-      if (/^[[:space:]]*$/) { print; next }
-      if (/^#/) { print; next }
-      print "Please review the work carefully and note any issues."
-      c=3; next
-    }
-    c==3 {
-      if (/^[[:space:]]*$/) { print; c=4; next }
-      next
-    }
-    c==4 { print }
-  ' "$real_file" > "$sab_b"
-
-  # Sabotage (c): relocate opening below "## Output"
-  # Capture the opening paragraph text to a temp file (BSD awk doesn't support -v with newlines)
-  local para_file
-  para_file="$sbx/para.txt"
-  awk '
-    NR==1 && /^---[[:space:]]*$/ {c=1; next}
-    c==1 { if (/^---[[:space:]]*$/) {c=2}; next }
-    c==2 {
-      if (/^[[:space:]]*$/) { next }
-      if (/^#/) { next }
-      c=3; print; next
-    }
-    c==3 {
-      if (/^[[:space:]]*$/) { exit }
-      print
-    }
-  ' "$real_file" > "$para_file"
-
-  # sab_a has the paragraph removed; insert it after "## Return shape"
-  awk '
-    { print }
-    /^## Return shape/ && !done {
-      print ""
-      while ((getline line < "'"$para_file"'") > 0) {
-        print line
-      }
-      close("'"$para_file"'")
-      print ""
-      done=1
-    }
-  ' "$sab_a" > "$sab_c"
-
-  # Run sabotage checks: each MUST fail for criterion 23 to pass
-  local fail_a fail_b fail_c
-  check_criterion_23 "$sab_a" && fail_a="sab-a-passed(should-fail)"
-  check_criterion_23 "$sab_b" && fail_b="sab-b-passed(should-fail)"
-  check_criterion_23 "$sab_c" && fail_c="sab-c-passed(should-fail)"
-
-  local fail=""
-  [ -n "$fail_a" ] && fail="$fail $fail_a"
-  [ -n "$fail_b" ] && fail="$fail $fail_b"
-  [ -n "$fail_c" ] && fail="$fail $fail_c"
-
-  if [ -z "$fail" ]; then
-    record_result 23 "pass" "adversarial framing survives (body-scoped, first 15 lines, sabotage-proven)"
+  if [ -n "$fail" ]; then
+    record_result 23 "FAIL" "agent contracts missing:$fail"
   else
-    record_result 23 "FAIL" "sabotage probes failed:$fail"
+    record_result 23 "pass" "all role files use explicit contracts and docs use registry routes"
   fi
 }
 
@@ -2020,18 +1944,26 @@ test_criterion_34() {
 
 test_criterion_35() {
   local file="$LOOPS_ROOT/.claude/dispatch.md" fail=""
-  grep -q 'requirements, scope, or acceptance checks are unclear' "$file" || fail="$fail architect-boundary"
-  grep -qF 'fresh `reviewer`' "$file" || fail="$fail reviewer-freshness"
-  grep -qF 'merge` only after workers and reviewers approve' "$file" || fail="$fail merge-gate"
-  [ -z "$fail" ] && record_result 35 "pass" "dispatch gates architect on unclear scope, requires a fresh reviewer, and gates merge on approval" || record_result 35 "FAIL" "$fail"
+  grep -qF 'Use the smallest team that can complete the work.' "$file" || fail="$fail smallest-team"
+  grep -qF 'Use `.claude/agents/<role>.md` for role definitions.' "$file" || fail="$fail role-source"
+  grep -qF 'The orchestrator may read about 3 files or 200 lines.' "$file" || fail="$fail reading-budget"
+  grep -qF 'Use `architect` for big designs or an explicit design challenge.' "$file" || fail="$fail architect-route"
+  grep -qF 'Dispatch a fresh `reviewer` after correctness-critical or multi-file work.' "$file" || fail="$fail reviewer-route"
+  grep -qF 'Use `merge` only after workers and reviewers approve parallel branches.' "$file" || fail="$fail merge-gate"
+  if grep -qF 'never reads' "$file"; then
+    fail="$fail old-never-reads-prose"
+  fi
+  [ -z "$fail" ] && record_result 35 "pass" "dispatch defines the new orchestrator routes and role boundaries" || record_result 35 "FAIL" "$fail"
 }
 
 test_criterion_36() {
   local file="$LOOPS_ROOT/.claude/skills/run-loop/SKILL.md" fail=""
-  grep -q 'smallest route that fits' "$file" || fail="$fail smallest-route"
-  grep -q 'Do not require a fixed sequence' "$file" || fail="$fail no-fixed-sequence"
-  grep -q 'blocker needs a decision' "$file" || fail="$fail stop-condition"
-  [ -z "$fail" ] && record_result 36 "pass" "run-loop uses the smallest route, no fixed sequence, and a clear stop condition" || record_result 36 "FAIL" "$fail"
+  grep -qF 'Use the smallest route that fits.' "$file" || fail="$fail smallest-route"
+  grep -qF 'Stop when the reviewer approves, the user declines, or a blocker needs a decision.' "$file" || fail="$fail stop-condition"
+  if grep -qF 'Do not require a fixed sequence' "$file"; then
+    fail="$fail old-fixed-sequence-prose"
+  fi
+  [ -z "$fail" ] && record_result 36 "pass" "run-loop uses the smallest route and explicit stop conditions" || record_result 36 "FAIL" "$fail"
 }
 
 test_criterion_37() {

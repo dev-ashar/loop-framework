@@ -259,7 +259,42 @@ except (OSError, ValueError) as exc:
     print("lint: registry unreadable: " + str(exc))
     raise SystemExit(1)
 errors = 0
+required = {"schemaVersion", "modelRegistry", "projections", "capabilities", "profiles", "lenses", "outputSchemas"}
+if set(registry) != required:
+    print("lint: registry schema invalid")
+    raise SystemExit(1)
+if registry.get("schemaVersion") != 3 or not isinstance(registry.get("modelRegistry"), dict) or not isinstance(registry.get("profiles"), dict) or not isinstance(registry.get("projections"), dict):
+    print("lint: registry schema invalid")
+    raise SystemExit(1)
+roles = ("architect", "planner", "worker", "reviewer", "merge", "explorer")
+required_roles = ("orchestrator", "explorer", "worker", "reviewer", "merge", "architect")
+if any(role not in registry["projections"] for role in required_roles):
+    print("lint: registry projection missing")
+    raise SystemExit(1)
+if any(not os.path.isfile(os.path.join(agents_dir, role + ".md")) for role in required_roles if role != "orchestrator"):
+    print("lint: required agent file missing")
+    raise SystemExit(1)
+orch = registry["projections"].get("orchestrator")
+orch_entry = registry["modelRegistry"].get(orch.get("model")) if isinstance(orch, dict) else None
+if not isinstance(orch, dict) or set(orch) != {"model", "effort"} or not isinstance(orch_entry, dict) or orch_entry.get("provider") != "haip" or orch_entry.get("lifecycle") not in ("active", "trial") or "orchestrator" not in orch_entry.get("roles", []) or orch.get("effort") not in orch_entry.get("efforts", []):
+    print("lint: orchestrator projection invalid")
+    raise SystemExit(1)
+settings_path = os.environ.get("LOOPS_SETTINGS_FILE") or os.path.join(os.path.dirname(agents_dir), "settings.json")
+if os.path.isfile(settings_path):
+    try:
+        settings = json.load(open(settings_path, encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        print("lint: settings unreadable: " + str(exc))
+        raise SystemExit(1)
+    if settings.get("model") != orch["model"]:
+        print("lint: settings model differs from registry")
+        raise SystemExit(1)
 for role, projection in registry.get("projections", {}).items():
+    if role == "orchestrator":
+        continue
+    if role not in roles or not isinstance(projection, dict):
+        print("lint: invalid registry projection")
+        raise SystemExit(1)
     profile = registry.get("profiles", {}).get(projection.get("profile"), {})
     tier = projection.get("tier")
     expected_model = profile.get("models", {}).get(tier)
@@ -518,6 +553,10 @@ PY2
     ;;
   opencode)
     # shellcheck source=lib/opencode.sh
+    if [ ! -f "$SCRIPT_DIR/lib/opencode.sh" ]; then
+      printf 'opencode: missing library: %s/lib/opencode.sh\n' "$SCRIPT_DIR" >&2
+      exit 1
+    fi
     . "$SCRIPT_DIR/lib/opencode.sh"
     shift
     cmd_opencode "$@"

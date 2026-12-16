@@ -11,11 +11,21 @@ omp_stream_terminal_ok() {
   [ "$last" = '{"type":"turn_end","status":"completed"}' ]
 }
 
+omp_model_is_available() {
+  local model=$1 response
+  response=$(curl -fsS --connect-timeout 3 --max-time 10 "${ANTHROPIC_BASE_URL:-}/v1/models" \
+    -H "x-api-key: ${ANTHROPIC_AUTH_TOKEN:-}") || return 1
+  printf '%s\n' "$response" | jq -e \
+    --arg model "$model" \
+    '(.data | type == "array") and all(.data[]; (.id | type == "string")) and any(.data[]; .id == $model)' \
+    >/dev/null 2>&1
+}
+
 omp_tools_for_profile() {
   python3 - "$1" "${2:-worker-default}" <<'PY'
 import json,sys
 p=json.load(open(sys.argv[1])); profile=p['profiles'].get(sys.argv[2])
-if not profile or profile['models'].get(profile['tiers'][0]) not in p['modelRegistry']: raise SystemExit('ROUTE_INVALID')
+if not profile: raise SystemExit('ROUTE_INVALID')
 caps=profile['capabilities']
 if profile['role'] in ('architect','planner','reviewer','explorer','merge'):
  seen=['read','grep','glob','todo']
@@ -36,13 +46,37 @@ omp_engine_run() {
   [ -n "$role" ] && [ -n "$prompt" ] || { echo 'OMP_INPUT_INVALID' >&2; return 1; }
   command -v omp >/dev/null 2>&1 || { echo 'engine binary not found: omp' >&2; return 1; }
   [ -n "${ANTHROPIC_BASE_URL:-}" ] && [ -n "${ANTHROPIC_AUTH_TOKEN:-}" ] || { echo 'HAIP configuration missing' >&2; return 1; }
+  [ -n "$model_id" ] && omp_model_is_available "$model_id" || { echo 'ROUTE_INVALID' >&2; return 1; }
   mkdir -p "$config_dir" || return 1
   local config="$config_dir/models.yml"
-  if [ ! -f "$config" ]; then
-    sed "s|__HAIP_BASE_URL__|${ANTHROPIC_BASE_URL:-}|g; s|__HAIP_TOKEN_ENV__|${OMP_HAIP_TOKEN_ENV:-ANTHROPIC_AUTH_TOKEN}|g" \
-      "${OMP_MODELS_TEMPLATE:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/templates/omp/models.yml.template}" > "$config" || return 1
-  fi
   local profiles_file="${OMP_PROFILES_FILE:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/templates/job-profiles.json}"
+  python3 - "${OMP_MODELS_TEMPLATE:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/templates/omp/models.yml.template}" "$profiles_file" "$config" "${ANTHROPIC_BASE_URL:-}" "${OMP_HAIP_TOKEN_ENV:-ANTHROPIC_AUTH_TOKEN}" <<'PY'
+import json,os,sys,tempfile
+template_path,profiles_path,config,base_url,token_env=sys.argv[1:]
+profiles=json.load(open(profiles_path,encoding='utf8'))
+with open(template_path,encoding='utf8') as handle:
+ template=handle.read().replace('__HAIP_BASE_URL__',base_url).replace('__HAIP_TOKEN_ENV__',token_env)
+template_lines=template.splitlines()
+try:
+ marker=next(i for i,line in enumerate(template_lines) if line.strip() == 'models:')
+except StopIteration:
+ raise SystemExit('OMP_TEMPLATE_INVALID')
+lines=template_lines[:marker+1]
+models=[]
+for model in sorted(profiles.get('modelRegistry',{})):
+ entry=profiles['modelRegistry'][model]
+ if entry.get('provider') != 'haip' or entry.get('lifecycle') not in ('active','trial'):
+  continue
+ models.append({'id':model,'name':'LOOPS HAIP '+model,'contextWindow':200000,'maxTokens':32000})
+for model in models:
+ lines += [f"      - id: {model['id']}",f"        name: {model['name']}",f"        contextWindow: {model['contextWindow']}",f"        maxTokens: {model['maxTokens']}"]
+os.makedirs(os.path.dirname(config),exist_ok=True)
+fd,tmp=tempfile.mkstemp(prefix='.omp-models.',dir=os.path.dirname(config),text=True)
+with os.fdopen(fd,'w',encoding='utf8') as handle:
+ handle.write('\n'.join(lines)+'\n')
+ handle.flush(); os.fsync(handle.fileno())
+os.replace(tmp,config)
+PY
   local tools
   tools=$(omp_tools_for_profile "$profiles_file" "$profile") || return 1
   [ "$role" = "$(python3 - "$profiles_file" "$profile" <<'PY'
@@ -50,12 +84,12 @@ import json,sys; print(json.load(open(sys.argv[1]))['profiles'][sys.argv[2]]['ro
 PY
 )" ] || { echo 'ROUTE_INVALID' >&2; return 1; }
   local resolved_effort
-  resolved_effort=$(python3 - "$profiles_file" "$profile" "$model_id" <<'PY'
+  resolved_effort=$(python3 - "$profiles_file" "$profile" "$model_id" "${OMP_EFFORT:-}" <<'PY'
 import json,sys
-p=json.load(open(sys.argv[1])); q=p['profiles'].get(sys.argv[2]); m=p['modelRegistry'].get(sys.argv[3])
-if not q or not m or m['provider']!='haip' or m['lifecycle'] not in ('active','trial'): raise SystemExit(1)
-effort=q['effort'][q['tiers'][0]]
-if effort not in m.get('efforts',[]): raise SystemExit(1)
+p=json.load(open(sys.argv[1])); q=p['profiles'].get(sys.argv[2])
+if not q: raise SystemExit(1)
+requested=sys.argv[4]
+effort=requested or q['effort'][q['tiers'][0]]
 print(effort)
 PY
   ) || { echo 'ROUTE_INVALID' >&2; return 1; }

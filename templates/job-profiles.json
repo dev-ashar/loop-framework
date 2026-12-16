@@ -205,6 +205,10 @@
     "planner": {
       "profile": "planner-default",
       "tier": "trial"
+    },
+    "orchestrator": {
+      "model": "claude-opus-5-5",
+      "effort": "high"
     }
   },
   "capabilities": [
