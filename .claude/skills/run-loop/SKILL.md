@@ -8,13 +8,19 @@ argument-hint: "<goal>"
 
 Use this skill for a nontrivial repository change.
 
-1. Dispatch `explorer` when repository behavior is not already known.
-2. Dispatch `architect` when scope, interfaces, or acceptance checks are unclear.
-3. Ask the user for approval before destructive, outward-facing, or goal-changing work.
-4. Dispatch `worker` with exact files and a verification command, plus the objective and constraints. Workers use Luna at max effort.
-5. After substantive worker changes, dispatch a fresh read-only `reviewer` to run the checks and challenge the result.
-6. Dispatch `merge` only for independently reviewed parallel branches.
+1. The orchestrator reads lightly, about 3 files or 200 lines.
+2. Dispatch explorers for narrow questions. Run independent explorers in parallel.
+3. The orchestrator plans from the findings. Use `architect` only for big designs or an explicit design challenge.
+4. Ask the user for approval before destructive, outward-facing, or goal-changing work.
+5. For a substantive change, dispatch worker(s) with exact briefs. A substantive change is any change to code, config, or tests. Each brief includes:
+   - goal
+   - allowed files
+   - exact change
+   - checks
+   - return format
+6. Before dispatching 2+ parallel workers, run `bash run.sh job orchestrate "<goal>" <assignments.json>`.
+7. Dispatch a fresh `reviewer` after workers complete. The reviewer runs the checks and challenges the result.
+8. Dispatch `merge` only for independently reviewed parallel branches.
 
 Use the smallest route that fits.
-Do not require a fixed sequence, report envelope, trace record, or internal job command.
 Stop when the reviewer approves, the user declines, or a blocker needs a decision.

@@ -1,25 +1,17 @@
 # Capability dispatch
 
 Use the smallest team that can complete the work.
+Use `.claude/agents/<role>.md` for role definitions.
 
-| Task | Role | Model | Tools |
-|---|---|---|---|
-| Repository mapping and read-only research | `explorer` | `gpt-6-luna` (low) | Read, Grep, Glob, Bash |
-| Design, contracts, and plan review | `architect` | `claude-sonnet-5-5` (high) | Read, Grep, Glob, Bash |
-| Scoped implementation | `worker` | `claude-sonnet-5-5` (medium) | full |
-| Independent verification | `reviewer` | `gpt-6.1-sol` (high) | full |
-| Branch integration and conflicts | `merge` | `gpt-6.1-sol` (high) | full |
+Set models with `loops models set <role> <model>`. Run `loops models list` to see routes. The registry `templates/job-profiles.json` is the source of truth.
 
 ## Route selection
 
 1. Use `explorer` before changing an unfamiliar repository.
 2. Keep `explorer` on locating and mapping. Route full schema extraction,
    multi-file summary, and cross-pull-request synthesis to a read-only `worker`.
-3. Treat investigation as delegated work, not orchestrator work. List every question
-   first, send the whole list to one read-only `worker`, and read only the answers.
-   Follow up yourself only on a genuine surprise. This covers data, logs, and history,
-   not just source code.
-4. Use `architect` when requirements, scope, or acceptance checks are unclear.
+3. The orchestrator may read about 3 files or 200 lines. Delegate sweeps, long files, history, tests, and multi-file edits.
+4. Use `architect` for big designs or an explicit design challenge.
 5. Give each `worker` exact files, acceptance checks, and one verify command.
 6. Dispatch a fresh `reviewer` after correctness-critical or multi-file work.
 7. Use `merge` only after workers and reviewers approve parallel branches.
@@ -43,19 +35,8 @@ The parallel route adds `merge` after each branch passes review.
 ## Job configuration
 
 Job profiles map each role to supported capabilities and model tiers.
-The DAG schema accepts the five named roles and explicit dependencies.
+The DAG schema validates declared roles and explicit dependencies.
 Workers require an exact `writeScope` and `verify` command.
 Reviewers require one or more evaluation lenses.
 
-Do not require fixed stages, envelopes, traces, correlation identifiers, or report validators.
-Use plain reports with changed files, commands, results, and blockers.
-
-## Model routing
-
-Workers run on `claude-sonnet-5-5` at medium effort. The outer Claude Code
-orchestrator uses `claude-opus-5-5` at low effort and never implements.
-
-Architecture and planning use `claude-sonnet-5-5` at high effort. Opus 5.5 remains the low-effort outer orchestrator and never appears in job roles.
-Reviewers and merge use `gpt-6.1-sol` at high effort. Change a role model with `loops models set <role>` (interactive numbered menu from the live HAIP list)
-or `loops models set <role> <model-id> [--force] [--effort <level>]`. The registry holds only models
-that a role uses; a model is pruned when its last role moves away. Context window defaults to 1000000.
+Return the formats defined in each agent file. Do not require fixed stages, envelopes, traces, correlation identifiers, or report validators.

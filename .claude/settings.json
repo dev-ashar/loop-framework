@@ -1,6 +1,6 @@
 {
   "model": "claude-opus-5-5",
-  "effortLevel": "low",
+  "effortLevel": "high",
   "outputStyle": "terse-orchestrator",
   "hooks": {
     "PreToolUse": [
@@ -56,6 +56,7 @@
       "Bash(loops models list:*)",
       "Bash(loops models available:*)",
       "Bash(loops mem show:*)",
+      "Bash(loops mem index:*)",
       "Bash(loops mem path:*)",
       "Bash(loops mem fact:*)",
       "Bash(loops mem note:*)",

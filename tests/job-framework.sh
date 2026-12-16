@@ -9,6 +9,15 @@ expect_ok(){ local n=$1; shift; if "$@" >/dev/null 2>&1; then ok; else bad "$n";
 expect_fail(){ local n=$1; shift; if "$@" >/dev/null 2>&1; then bad "$n accepted"; else ok; fi; }
 expect_token(){ local n=$1 token=$2; shift 2; local out; out=$($@ 2>&1); local rc=$?; if [ $rc -ne 0 ] && printf '%s\n' "$out" | grep -Fq "$token"; then ok; else bad "$n token=$token output=$out"; fi; }
 [ "$(bash run.sh job profiles 2>/dev/null)" = PROFILE_OK ] && ok || bad profiles
+# Empty and incomplete registries must fail closed.
+t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+printf '{}' > "$t/empty.json"
+expect_fail empty-registry env LOOPS_PROFILES_FILE="$t/empty.json" bash run.sh job profiles
+jq 'del(.projections.worker)' templates/job-profiles.json > "$t/missing-worker.json"
+mkdir -p "$t/agents"
+for role in architect explorer merge reviewer worker; do cp ".claude/agents/$role.md" "$t/agents/$role.md"; done
+rm "$t/agents/worker.md"
+expect_fail missing-projection env LOOPS_PROFILES_FILE="$t/missing-worker.json" LOOPS_AGENTS_DIR="$t/agents" bash run.sh job profiles
 
 t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
 cat > "$t/valid.json" <<'JSON'
@@ -59,11 +68,11 @@ for token in DAG_CYCLE CROSS_JOB_SCOPE_OVERLAP DAG_SELF_DEPENDENCY DAG_SCHEMA_IN
 # Adapter guard is registry-driven: model in registry, role in roles, effort in efforts.
 guard_tmp=$(mktemp -d); trap 'rm -rf "$guard_tmp"' EXIT
 printf '#!/usr/bin/env bash\nexit 0\n' > "$guard_tmp/claude"; chmod +x "$guard_tmp/claude"
-guard_case(){ # role model effort registry-mutation -> rc
+guard_case(){
   python3 - "$root/templates/job-profiles.json" "$guard_tmp/p.json" "$4" <<'PY'
 import json,sys
 x=json.load(open(sys.argv[1])); r=x['modelRegistry']
-if sys.argv[3]=='newmodel': r['x-new']={'provider':'haip','lifecycle':'active','roles':['worker'],'efforts':['max'],'routes':[]}
+if sys.argv[3]=='newmodel': r['x-new']={'provider':'haip','lifecycle':'active','roles':['worker'],'efforts':['medium'],'routes':[]}
 json.dump(x,open(sys.argv[2],'w'))
 PY
   printf '{"modelId":"%s","effort":"%s","role":"%s"}' "$2" "$3" "$1" > "$guard_tmp/ctx.json"
@@ -71,7 +80,7 @@ PY
 }
 guard_case worker claude-sonnet-5-5 medium none && ok || bad guard-worker-ok
 guard_case reviewer gpt-6.1-sol high none && ok || bad guard-reviewer-ok
-guard_case worker x-new max newmodel && ok || bad guard-registry-model-ok
+guard_case worker x-new medium newmodel && ok || bad guard-registry-model-ok
 guard_case worker unknown-model medium none && bad guard-unknown-model || ok
 guard_case worker gpt-6-luna low none && bad guard-wrong-role || ok
 guard_case worker claude-sonnet-5-5 max none && bad guard-wrong-effort || ok

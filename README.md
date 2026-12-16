@@ -26,31 +26,15 @@ Reinstall after moving the clone to repair links.
 
 ## Team
 
-| Role | Model | Use |
-|---|---|---|
-| `explorer` | `gpt-6-luna` (low) | Map code, tests, dependencies, and read-only Git history. |
-| `architect` | `claude-sonnet-5-5` (high) | Define scope and choose acceptance checks. Never implement. |
-| `worker` | `claude-sonnet-5-5` (medium) | Implement one scoped assignment. |
-| `reviewer` | `gpt-6.1-sol` (high) | Independently test and challenge completed work. |
-| `planner` | `claude-sonnet-5-5` (high) | Conditional planning capability when boundaries remain unclear. |
-| `merge` | `gpt-6.1-sol` (high) | Integrate approved parallel branches. |
+Roles: `orchestrator`, `explorer`, `worker`, `reviewer`, `merge`, optional `architect`, and `task-lead`. `planner` is deprecated. Role definitions live in `.claude/agents/<role>.md`.
 
-All AI routes use HAIP. Candidate models remain unroutable. Role models are chosen with `loops models set`. OMP remains optional and experimental.
+Set models with `loops models set <role> <model>`. Run `loops models list` to see routes. The registry `templates/job-profiles.json` is the source of truth.
 
-## Routing guide
+Run `job orchestrate` before dispatching parallel workers. It rejects overlapping write scopes before workers start.
 
-Choose the smallest route that fits the request.
+## Fan-out
 
-| Situation | Route |
-|---|---|
-| Known one-file change | `worker → reviewer` |
-| Unfamiliar repository | `explorer → worker → reviewer` |
-| Unclear scope or interface | `explorer → architect → worker → reviewer` |
-| Parallel approved work | `explorer → architect → workers → reviewers → merge` |
-
-The worker never reviews its own result.
-The reviewer runs checks before approval.
-The merge role stops on conflicts.
+Use the `fanout` skill when a task needs a task-lead session to split independent work and collect results.
 
 ## Daily use
 
@@ -66,11 +50,6 @@ It asks before destructive actions, outward actions, or goal changes.
 
 ## Configuration
 
-`loops models list` shows the configured role roster.
-`loops models set <role>` fetches the live HAIP model list, prints a numbered menu (current model marked), and applies your choice from stdin.
-`loops models set <role> <model> [--force] [--effort <level>]` validates the id against the live list (`--force` skips this when HAIP is unreachable).
-Applying a model registers it if missing, repoints the role's profile, and updates the agent frontmatter. Effort is kept unless `--effort` is given. A model left with no roles is pruned from the registry.
-Every model has a 1000000-token context window unless `lib/session.sh` holds an explicit entry.
 `loops session set <model>` changes the session model and its context window for this repository.
 Add `--user` to change the global default in `~/.claude/settings.json`.
 
@@ -82,7 +61,7 @@ The job DAG schema lives in `templates/job-dag.schema.json`.
 
 Current work state lives in `.loops/`.
 Durable repository facts live in `.loops-mem/`.
-Use `loops mem note` for branch work and `loops mem fact` for repository facts.
+Use `loops mem note` for branch work and `loops mem fact` for repository facts. Run `loops mem index` to regenerate `.loops-mem/MEMORY.md`, a linked summary with entry counts and latest dates.
 
 If an installed link is missing, run `bash install.sh` from this clone.
 If a model is unavailable, select an available model and retry.

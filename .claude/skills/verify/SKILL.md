@@ -8,10 +8,10 @@ description: Verify a completed change with executed evidence.
 Run the acceptance checks for the change.
 
 1. Read the stated scope and verification command.
-2. Run the command and capture its exit status.
-3. Inspect changed files for scope and regression exposure.
-4. Use a fresh `reviewer` for nontrivial or correctness-critical work.
-5. Report passed checks, failed checks, and uncovered areas.
+2. Fail if no check was given.
+3. The orchestrator may inspect the diff stat and check output directly.
+4. Run each check command and capture its exit status.
+5. Use a fresh `reviewer` for any substantive change. Substantive means any change to code, config, or tests.
+6. Report each check command and exit status, plus uncovered scope.
 
 Do not approve work from a diff alone.
-Do not require report envelopes, lifecycle traces, or a fixed review ritual.

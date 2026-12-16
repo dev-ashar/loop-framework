@@ -72,22 +72,28 @@ cmd_engine() {
         }
       ' "$agents_dir/$role.md" 2>/dev/null)"
       [ -n "$model" ] && [ -n "$effort" ] || { printf 'unknown role: %s\n' "$role" >&2; return 1; }
+      if [ "$engine" = omp ] && [ -n "${OMP_MODEL_ID:-}" ]; then
+        model="$OMP_MODEL_ID"
+      fi
       local profiles_file="${LOOPS_PROFILES_FILE:-$engine_root/templates/job-profiles.json}"
       local route_json
-      route_json=$(python3 - "$profiles_file" "$role" "$model" "$effort" <<'PY'
+      route_json=$(python3 - "$profiles_file" "$role" "$model" "$effort" "$engine" <<'PY'
 import json,sys
-p=json.load(open(sys.argv[1])); role,model,effort=sys.argv[2:]
+p=json.load(open(sys.argv[1])); role,model,effort,engine=sys.argv[2:]
 projection=p.get('projections',{}).get(role)
 m=p.get('modelRegistry',{}).get(model)
-if not isinstance(projection,dict) or not isinstance(m,dict): raise SystemExit(1)
-if m.get('provider')!='haip' or m.get('lifecycle') not in ('active','trial') or role not in m.get('roles',[]): raise SystemExit(1)
+if not isinstance(projection,dict): raise SystemExit(1)
+if engine != 'omp':
+ if not isinstance(m,dict) or m.get('provider')!='haip' or m.get('lifecycle') not in ('active','trial'): raise SystemExit(1)
 profile_name=projection.get('profile'); tier=projection.get('tier')
 profile=p.get('profiles',{}).get(profile_name)
 if not isinstance(profile,dict) or profile.get('role') != role: raise SystemExit(1)
-if profile.get('models',{}).get(tier) != model: raise SystemExit(1)
-if {'profile':profile_name,'tier':tier} not in m.get('routes',[]): raise SystemExit(1)
 expected=profile.get('effort',{}).get(tier)
-if effort != expected or effort not in m.get('efforts',[]): raise SystemExit(1)
+if engine != 'omp':
+ if profile.get('models',{}).get(tier) != model: raise SystemExit(1)
+ if {'profile':profile_name,'tier':tier} not in m.get('routes',[]): raise SystemExit(1)
+ if effort not in m.get('efforts',[]): raise SystemExit(1)
+if effort != expected: raise SystemExit(1)
 print(expected)
 PY
       ) || { echo 'ROUTE_INVALID' >&2; return 1; }
@@ -96,6 +102,7 @@ PY
         omp)
           . "${SCRIPT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}/lib/job-omp.sh"
           if [ "$dry_run" -eq 1 ]; then
+            omp_model_is_available "$model" || { echo 'ROUTE_INVALID' >&2; return 1; }
             printf '%s\n' omp --no-session -p "$prompt" --model "haip/$model" --effort "$route_effort"
           else
             route_profile=$(python3 - "$profiles_file" "$role" <<'PY'

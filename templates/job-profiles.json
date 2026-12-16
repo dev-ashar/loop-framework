@@ -1,29 +1,293 @@
 {
   "schemaVersion": 3,
   "modelRegistry": {
-    "claude-opus-5-5": {"provider":"haip","lifecycle":"active","roles":["orchestrator"],"efforts":["low"],"routes":[]},
-    "claude-sonnet-5-5": {"provider":"haip","lifecycle":"active","roles":["architect","planner","worker"],"efforts":["medium","high"],"routes":[{"profile":"architect-default","tier":"primary"},{"profile":"planner-default","tier":"primary"},{"profile":"worker-default","tier":"operational"},{"profile":"worker-fast","tier":"fast"}]},
-    "gpt-6-luna": {"provider":"haip","lifecycle":"active","roles":["explorer"],"efforts":["low"],"routes":[{"profile":"explorer-default","tier":"primary"}]},
-    "gpt-6.1-sol": {"provider":"haip","lifecycle":"active","roles":["reviewer","merge"],"efforts":["high"],"routes":[{"profile":"reviewer-default","tier":"primary"},{"profile":"merge-default","tier":"primary"}]}
+    "claude-opus-5-5": {
+      "provider": "haip",
+      "lifecycle": "active",
+      "roles": [
+        "orchestrator"
+      ],
+      "efforts": [
+        "high"
+      ],
+      "routes": []
+    },
+    "claude-sonnet-5-5": {
+      "provider": "haip",
+      "lifecycle": "active",
+      "roles": [
+        "architect",
+        "planner",
+        "worker"
+      ],
+      "efforts": [
+        "medium",
+        "high"
+      ],
+      "routes": [
+        {
+          "profile": "architect-default",
+          "tier": "primary"
+        },
+        {
+          "profile": "planner-default",
+          "tier": "primary"
+        },
+        {
+          "profile": "worker-default",
+          "tier": "operational"
+        },
+        {
+          "profile": "worker-fast",
+          "tier": "fast"
+        }
+      ]
+    },
+    "gpt-6-luna": {
+      "provider": "haip",
+      "lifecycle": "active",
+      "roles": [
+        "explorer"
+      ],
+      "efforts": [
+        "low"
+      ],
+      "routes": [
+        {
+          "profile": "explorer-default",
+          "tier": "primary"
+        }
+      ]
+    },
+    "gpt-6.1-sol": {
+      "provider": "haip",
+      "lifecycle": "active",
+      "roles": [
+        "reviewer",
+        "merge"
+      ],
+      "efforts": [
+        "high"
+      ],
+      "routes": [
+        {
+          "profile": "reviewer-default",
+          "tier": "primary"
+        },
+        {
+          "profile": "merge-default",
+          "tier": "primary"
+        }
+      ]
+    }
   },
   "projections": {
-    "architect": {"profile":"architect-default","tier":"primary"},
-    "worker": {"profile":"worker-default","tier":"operational"},
-    "reviewer": {"profile":"reviewer-default","tier":"primary"},
-    "merge": {"profile":"merge-default","tier":"primary"},
-    "explorer": {"profile":"explorer-default","tier":"primary"},
-    "planner": {"profile":"planner-default","tier":"primary"}
+    "architect": {
+      "profile": "architect-default",
+      "tier": "primary"
+    },
+    "worker": {
+      "profile": "worker-default",
+      "tier": "operational"
+    },
+    "reviewer": {
+      "profile": "reviewer-default",
+      "tier": "primary"
+    },
+    "merge": {
+      "profile": "merge-default",
+      "tier": "primary"
+    },
+    "explorer": {
+      "profile": "explorer-default",
+      "tier": "primary"
+    },
+    "planner": {
+      "profile": "planner-default",
+      "tier": "primary"
+    },
+    "orchestrator": {
+      "model": "claude-opus-5-5",
+      "effort": "high"
+    }
   },
-  "capabilities": ["read-source","write-source","run-tests","git-read","git-worktree","memory-read","memory-write"],
+  "capabilities": [
+    "read-source",
+    "write-source",
+    "run-tests",
+    "git-read",
+    "git-worktree",
+    "memory-read",
+    "memory-write"
+  ],
   "profiles": {
-    "architect-default": {"role":"architect","capabilities":["read-source","run-tests","git-read","memory-read"],"tiers":["primary"],"models":{"primary":"claude-sonnet-5-5"},"effort":{"primary":"high"},"escalation":{},"maxAttempts":1},
-    "planner-default": {"role":"planner","capabilities":["read-source","run-tests","git-read","memory-read"],"tiers":["primary"],"models":{"primary":"claude-sonnet-5-5"},"effort":{"primary":"high"},"escalation":{},"maxAttempts":1},
-    "worker-default": {"role":"worker","capabilities":["read-source","write-source","run-tests","git-read","git-worktree","memory-read","memory-write"],"tiers":["operational"],"models":{"operational":"claude-sonnet-5-5"},"effort":{"operational":"medium"},"escalation":{},"maxAttempts":2},
-    "worker-fast": {"role":"worker","capabilities":["read-source","write-source","run-tests","git-read","git-worktree","memory-read","memory-write"],"tiers":["fast"],"models":{"fast":"claude-sonnet-5-5"},"effort":{"fast":"medium"},"escalation":{},"maxAttempts":2},
-    "explorer-default": {"role":"explorer","capabilities":["read-source","git-read","memory-read"],"tiers":["primary"],"models":{"primary":"gpt-6-luna"},"effort":{"primary":"low"},"escalation":{},"maxAttempts":1},
-    "reviewer-default": {"role":"reviewer","capabilities":["read-source","run-tests","git-read","memory-read","memory-write"],"tiers":["primary"],"models":{"primary":"gpt-6.1-sol"},"effort":{"primary":"high"},"escalation":{},"maxAttempts":1},
-    "merge-default": {"role":"merge","capabilities":["read-source","write-source","run-tests","git-read","git-worktree","memory-read","memory-write"],"tiers":["primary"],"models":{"primary":"gpt-6.1-sol"},"effort":{"primary":"high"},"escalation":{},"maxAttempts":1}
+    "architect-default": {
+      "role": "architect",
+      "capabilities": [
+        "read-source",
+        "run-tests",
+        "git-read",
+        "memory-read"
+      ],
+      "tiers": [
+        "primary"
+      ],
+      "models": {
+        "primary": "claude-sonnet-5-5"
+      },
+      "effort": {
+        "primary": "high"
+      },
+      "escalation": {},
+      "maxAttempts": 1
+    },
+    "planner-default": {
+      "role": "planner",
+      "capabilities": [
+        "read-source",
+        "run-tests",
+        "git-read",
+        "memory-read"
+      ],
+      "tiers": [
+        "primary"
+      ],
+      "models": {
+        "primary": "claude-sonnet-5-5"
+      },
+      "effort": {
+        "primary": "high"
+      },
+      "escalation": {},
+      "maxAttempts": 1
+    },
+    "worker-default": {
+      "role": "worker",
+      "capabilities": [
+        "read-source",
+        "write-source",
+        "run-tests",
+        "git-read",
+        "git-worktree",
+        "memory-read",
+        "memory-write"
+      ],
+      "tiers": [
+        "operational"
+      ],
+      "models": {
+        "operational": "claude-sonnet-5-5"
+      },
+      "effort": {
+        "operational": "medium"
+      },
+      "escalation": {},
+      "maxAttempts": 2
+    },
+    "worker-fast": {
+      "role": "worker",
+      "capabilities": [
+        "read-source",
+        "write-source",
+        "run-tests",
+        "git-read",
+        "git-worktree",
+        "memory-read",
+        "memory-write"
+      ],
+      "tiers": [
+        "fast"
+      ],
+      "models": {
+        "fast": "claude-sonnet-5-5"
+      },
+      "effort": {
+        "fast": "medium"
+      },
+      "escalation": {},
+      "maxAttempts": 2
+    },
+    "explorer-default": {
+      "role": "explorer",
+      "capabilities": [
+        "read-source",
+        "git-read",
+        "memory-read"
+      ],
+      "tiers": [
+        "primary"
+      ],
+      "models": {
+        "primary": "gpt-6-luna"
+      },
+      "effort": {
+        "primary": "low"
+      },
+      "escalation": {},
+      "maxAttempts": 1
+    },
+    "reviewer-default": {
+      "role": "reviewer",
+      "capabilities": [
+        "read-source",
+        "run-tests",
+        "git-read",
+        "memory-read",
+        "memory-write"
+      ],
+      "tiers": [
+        "primary"
+      ],
+      "models": {
+        "primary": "gpt-6.1-sol"
+      },
+      "effort": {
+        "primary": "high"
+      },
+      "escalation": {},
+      "maxAttempts": 1
+    },
+    "merge-default": {
+      "role": "merge",
+      "capabilities": [
+        "read-source",
+        "write-source",
+        "run-tests",
+        "git-read",
+        "git-worktree",
+        "memory-read",
+        "memory-write"
+      ],
+      "tiers": [
+        "primary"
+      ],
+      "models": {
+        "primary": "gpt-6.1-sol"
+      },
+      "effort": {
+        "primary": "high"
+      },
+      "escalation": {},
+      "maxAttempts": 1
+    }
   },
-  "lenses": {"correctness":"Correctness meets the acceptance checks","scope":"Change stays inside the assigned scope","security":"Authorization boundaries remain intact","integration":"Approved branches integrate cleanly"},
-  "outputSchemas": {"explorer-report":"explorer-report","architect-plan":"architect-plan","worker-report":"worker-report","review-report":"review-report","integration-report":"integration-report"}
+  "lenses": {
+    "correctness": "Correctness meets the acceptance checks",
+    "scope": "Change stays inside the assigned scope",
+    "security": "Authorization boundaries remain intact",
+    "integration": "Approved branches integrate cleanly"
+  },
+  "outputSchemas": {
+    "explorer-report": "explorer-report",
+    "architect-plan": "architect-plan",
+    "worker-report": "worker-report",
+    "review-report": "review-report",
+    "integration-report": "integration-report",
+    "planner-plan": [
+      "goal",
+      "files",
+      "checks",
+      "blockers"
+    ]
+  }
 }

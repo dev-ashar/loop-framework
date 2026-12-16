@@ -13,8 +13,8 @@ description: Build and evaluate LLM/agent systems on the Claude API — prompts,
 - Consult the **`claude-api`** reference (or the `claude-api` skill) for current
   model ids, pricing, params, streaming, tool-use, caching, token counting. Never
   answer model questions from memory — they go stale.
-- Default to the latest capable models (Opus 4.8 / Sonnet 5 / Haiku 4.5); pick the
-  cheapest tier that clears the task's bar, not reflexively the biggest.
+- Check the claude-api skill for current model IDs; pick the cheapest tier that clears
+  the task's bar, not reflexively the biggest.
 
 ## Prompts & tools
 

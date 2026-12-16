@@ -246,6 +246,96 @@ case "$cmd" in
     errors=0
     basename_target=$(basename "$target")
 
+    # Check every agent projection against the central registry.
+    if [ "$basename_target" != "log.md" ]; then
+      profile_file="${LOOPS_PROFILES_FILE:-$SCRIPT_DIR/templates/job-profiles.json}"
+      agents_dir="${LOOPS_AGENTS_DIR:-$SCRIPT_DIR/.claude/agents}"
+      frontmatter_result=$(python3 - "$profile_file" "$agents_dir" <<'PY2'
+import json, os, re, sys
+profiles_path, agents_dir = sys.argv[1:]
+try:
+    registry = json.load(open(profiles_path, encoding="utf-8"))
+except (OSError, ValueError) as exc:
+    print("lint: registry unreadable: " + str(exc))
+    raise SystemExit(1)
+errors = 0
+required = {"schemaVersion", "modelRegistry", "projections", "capabilities", "profiles", "lenses", "outputSchemas"}
+if set(registry) != required:
+    print("lint: registry schema invalid")
+    raise SystemExit(1)
+if registry.get("schemaVersion") != 3 or not isinstance(registry.get("modelRegistry"), dict) or not isinstance(registry.get("profiles"), dict) or not isinstance(registry.get("projections"), dict):
+    print("lint: registry schema invalid")
+    raise SystemExit(1)
+roles = ("architect", "planner", "worker", "reviewer", "merge", "explorer")
+required_roles = ("orchestrator", "explorer", "worker", "reviewer", "merge", "architect")
+if any(role not in registry["projections"] for role in required_roles):
+    print("lint: registry projection missing")
+    raise SystemExit(1)
+if any(not os.path.isfile(os.path.join(agents_dir, role + ".md")) for role in required_roles if role != "orchestrator"):
+    print("lint: required agent file missing")
+    raise SystemExit(1)
+orch = registry["projections"].get("orchestrator")
+orch_entry = registry["modelRegistry"].get(orch.get("model")) if isinstance(orch, dict) else None
+if not isinstance(orch, dict) or set(orch) != {"model", "effort"} or not isinstance(orch_entry, dict) or orch_entry.get("provider") != "haip" or orch_entry.get("lifecycle") not in ("active", "trial") or "orchestrator" not in orch_entry.get("roles", []) or orch.get("effort") not in orch_entry.get("efforts", []):
+    print("lint: orchestrator projection invalid")
+    raise SystemExit(1)
+settings_path = os.environ.get("LOOPS_SETTINGS_FILE") or os.path.join(os.path.dirname(agents_dir), "settings.json")
+if os.path.isfile(settings_path):
+    try:
+        settings = json.load(open(settings_path, encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        print("lint: settings unreadable: " + str(exc))
+        raise SystemExit(1)
+    if settings.get("model") != orch["model"]:
+        print("lint: settings model differs from registry")
+        raise SystemExit(1)
+for role, projection in registry.get("projections", {}).items():
+    if role == "orchestrator":
+        continue
+    if role not in roles or not isinstance(projection, dict):
+        print("lint: invalid registry projection")
+        raise SystemExit(1)
+    profile = registry.get("profiles", {}).get(projection.get("profile"), {})
+    tier = projection.get("tier")
+    expected_model = profile.get("models", {}).get(tier)
+    expected_effort = profile.get("effort", {}).get(tier)
+    path = os.path.join(agents_dir, role + ".md")
+    try:
+        lines = open(path, encoding="utf-8").read().splitlines()
+    except OSError:
+        print(f"lint: agent frontmatter missing: {path}")
+        errors += 1
+        continue
+    if not lines or lines[0].strip() != "---":
+        print(f"lint: agent frontmatter invalid: {path}")
+        errors += 1
+        continue
+    try:
+        end = next(i for i in range(1, len(lines)) if lines[i].strip() == "---")
+    except StopIteration:
+        print(f"lint: agent frontmatter unterminated: {path}")
+        errors += 1
+        continue
+    fields = {}
+    for line in lines[1:end]:
+        match = re.match(r"^\s*([A-Za-z][A-Za-z0-9_-]*):\s*(.*?)\s*$", line)
+        if match:
+            fields[match.group(1)] = match.group(2)
+    if fields.get("model") != expected_model:
+        print(f"lint: {path} model differs from registry (want {expected_model})")
+        errors += 1
+    if fields.get("effort") != expected_effort:
+        print(f"lint: {path} effort differs from registry (want {expected_effort})")
+        errors += 1
+if errors:
+    raise SystemExit(1)
+PY2
+      ) || {
+        printf '%s\n' "$frontmatter_result"
+        errors=$((errors + 1))
+      }
+    fi
+
     if [ "$basename_target" = "log.md" ]; then
       # Log format validation (criterion 13)
       while IFS=: read -r linenum line; do
@@ -460,6 +550,16 @@ case "$cmd" in
     . "$SCRIPT_DIR/lib/engine.sh"
     shift
     cmd_engine "$@"
+    ;;
+  opencode)
+    # shellcheck source=lib/opencode.sh
+    if [ ! -f "$SCRIPT_DIR/lib/opencode.sh" ]; then
+      printf 'opencode: missing library: %s/lib/opencode.sh\n' "$SCRIPT_DIR" >&2
+      exit 1
+    fi
+    . "$SCRIPT_DIR/lib/opencode.sh"
+    shift
+    cmd_opencode "$@"
     ;;
   job)
     # Additive validated DAG commands. Legacy commands remain unchanged.
@@ -764,7 +864,7 @@ case "$cmd" in
     esac
     ;;
   *)
-    echo "usage: $0 {[no args: interactive config] | init [\"goal\"] | status | score {record|stall} | reap | lint [path] | log \"<op>\" \"<title>\" | multireport <repo-path>... | lesson {record|check} | job {validate|profiles|route|schedule} | models {list|available|set} | session {show|set} | mem {show|note|fact|path|reap} | engine {show|set|run} | scope-check <wt> <base> <files> | worktree {check|provision|fix|reap}}"
+    echo "usage: $0 {[no args: interactive config] | init [\"goal\"] | status | score {record|stall} | reap | lint [path] | log \"<op>\" \"<title>\" | multireport <repo-path>... | lesson {record|check} | job {validate|profiles|route|schedule} | models {list|available|set} | session {show|set} | mem {show|index|note|fact|path|reap} | engine {show|set|run} | opencode {render|sync|check} | scope-check <wt> <base> <files> | worktree {check|provision|fix|reap}}"
     exit 1
     ;;
 esac

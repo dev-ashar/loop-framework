@@ -2,7 +2,7 @@
 # Validated DAG runtime. Callers retain shell error policy.
 job_framework_root="${SCRIPT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 job_dag_schema="$job_framework_root/templates/job-dag.schema.json"
-job_profiles_file="$job_framework_root/templates/job-profiles.json"
+job_profiles_file="${JOB_FRAMEWORK_PROFILES:-${LOOPS_PROFILES_FILE:-$job_framework_root/templates/job-profiles.json}}"
 . "$job_framework_root/lib/job-executor.sh"
 . "$job_framework_root/lib/job-dispatch.sh"
 . "$job_framework_root/lib/job-lifecycle.sh"
@@ -27,8 +27,23 @@ job_validate_profiles() {
 import json,os,re,sys
 p=json.load(open(sys.argv[1],encoding='utf8')); agents=sys.argv[2]
 allowed={'read-source','write-source','run-tests','git-read','git-worktree','memory-read','memory-write'}
-if set(p)!= {'schemaVersion','modelRegistry','projections','capabilities','profiles','lenses','outputSchemas'}: print('PROFILE_UNKNOWN_PROPERTY'); raise SystemExit(1)
+required_top={'schemaVersion','modelRegistry','projections','capabilities','profiles','lenses','outputSchemas'}
+if set(p) != required_top: print('PROFILE_SCHEMA_INVALID'); raise SystemExit(1)
 if p.get('schemaVersion') != 3 or set(p.get('capabilities',[]))!=allowed: print('PROFILE_SCHEMA_INVALID'); raise SystemExit(1)
+if not isinstance(p.get('modelRegistry'),dict) or not isinstance(p.get('projections'),dict) or not isinstance(p.get('profiles'),dict): print('PROFILE_SCHEMA_INVALID'); raise SystemExit(1)
+required_projections=('orchestrator','explorer','worker','reviewer','merge','architect')
+if any(role not in p['projections'] for role in required_projections): print('PROJECTIONS_INVALID'); raise SystemExit(1)
+if any(not os.path.isfile(os.path.join(agents,role+'.md')) for role in required_projections if role != 'orchestrator'): print('PROJECTIONS_INVALID'); raise SystemExit(1)
+if not isinstance(p['projections'].get('orchestrator'),dict) or set(p['projections']['orchestrator']) != {'model','effort'}:
+ print('PROJECTION_INVALID orchestrator'); raise SystemExit(1)
+orch=p['projections']['orchestrator']; orch_entry=p['modelRegistry'].get(orch['model'])
+if not orch_entry or orch_entry.get('provider') != 'haip' or orch_entry.get('lifecycle') not in ('active','trial') or 'orchestrator' not in orch_entry.get('roles',[]) or orch['effort'] not in orch_entry.get('efforts',[]):
+ print('ORCHESTRATOR_ROUTE_INVALID'); raise SystemExit(1)
+settings_path=os.environ.get('LOOPS_SETTINGS_FILE') or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(sys.argv[1]))),'.claude','settings.json')
+if os.path.isfile(settings_path):
+ try: settings=json.load(open(settings_path,encoding='utf8'))
+ except Exception: print('SETTINGS_INVALID'); raise SystemExit(1)
+ if settings.get('model') != orch['model']: print('SETTINGS_MODEL_INVALID'); raise SystemExit(1)
 for m,v in p.get('modelRegistry',{}).items():
  if v.get('provider')!='haip' or v.get('lifecycle') not in ('active','trial','candidate','retired') or not isinstance(v.get('roles'),list) or not isinstance(v.get('efforts',[]),list) or not isinstance(v.get('routes',[]),list): print('MODEL_REGISTRY_INVALID',m); raise SystemExit(1)
 if not isinstance(p['lenses'],dict) or not p['lenses']: print('PROFILE_REGISTRY_INVALID'); raise SystemExit(1)
@@ -44,6 +59,8 @@ for n,v in p['profiles'].items():
  for a,b in v['escalation'].items():
   if a not in v['tiers'] or b not in v['tiers'] or a==b: print('PROFILE_ESCALATION_INVALID',n); raise SystemExit(1)
 for role,projection in p.get('projections',{}).items():
+ if role == 'orchestrator': continue
+ if role not in ('architect','planner','worker','reviewer','merge','explorer') or not isinstance(projection,dict): print('PROJECTION_INVALID',role); raise SystemExit(1)
  q=p['profiles'].get(projection.get('profile'))
  if not q or q['role']!=role or projection.get('tier') not in q['tiers']: print('PROJECTION_INVALID',role); raise SystemExit(1)
  path=os.path.join(agents,role+'.md')
