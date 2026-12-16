@@ -77,12 +77,13 @@ Write plain, short, direct prose. Use active voice and one idea in each sentence
 - Stage files by name. Never use `git add -A`.
 - Commit only when the user asks.
 - Never commit on `main`. Create a branch first.
-- End every commit with these trailers, in this order:
+- End every commit with one trailer block, in this order, with no blank lines between lines:
   ```
   Agent: <role>
   Why: <one line>
   Co-Authored-By: <tool attribution line, if the harness provides one>
   ```
+  Keep the three lines adjacent so `git interpret-trailers --parse` reads all three.
 
 ## Fan-out
 

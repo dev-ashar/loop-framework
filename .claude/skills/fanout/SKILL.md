@@ -32,12 +32,20 @@ In each worktree, write `.loops/contract.md` with these fields:
 - allowed files
 - frozen interfaces
 - checks
-- return format: `RESULT.md` with `RESULT`, `FILES`, `CHECKS`, and `BLOCKERS` fields
+- return format in `RESULT.md`:
+  ```
+  RESULT: implemented change | BLOCKED
+  BRANCH: <branch>
+  FILES: <changed files>
+  CHECKS: <command> — PASS|FAIL — <result>
+  BLOCKERS: <none or blocker>
+  OPEN QUESTIONS: <none or questions>
+  ```
 
 Start each task-lead in a new labeled tab without focus:
 
 ```sh
-rex run --cwd ../<repo>-<task> --label <task> --focus=false --json -- claude 'You are task-lead. Read .loops/contract.md and execute it.'
+rex run --cwd ../<repo>-<task> --label <task> --focus=false --json -- claude --agent task-lead 'Read .loops/contract.md and execute it.'
 ```
 
 ## Layout
@@ -53,7 +61,7 @@ Wait for the test block, then capture its output.
 Use only verified Rex flags:
 
 ```sh
-b=$(rex split -b "$REX_BLOCK" --split=below --ratio 30 --label Tests --focus=false --json -- <cmd> | jq -er '.block_ids[0]')
+b=$(rex split -b "$REX_BLOCK" --split=below --ratio 30 --label Tests --focus=false --json --keep-open -- sh -c '<cmd>; rc=$?; printf '\''\nTEST_EXIT=%s\n'\'' "$rc"; exit "$rc"' | jq -er '.block_ids[0]')
 rex wait "$b" --for 10m
 rex capture -b "$b" --trim --unwrap
 ```

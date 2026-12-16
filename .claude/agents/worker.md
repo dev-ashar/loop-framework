@@ -25,7 +25,7 @@ Execute one exact brief without widening its scope.
 - Report changed files, checks, blockers, and scope gaps.
 - Record durable facts with `loops mem fact` when scope permits.
 - Record branch work with `loops mem note` when scope permits.
-- When told to commit, use Conventional Commits, stage by name, and use trailers in order: `Agent: worker`, `Why: <one line>`, `Co-Authored-By: <harness line>`.
+- When told to commit, use Conventional Commits, stage by name, and use one adjacent trailer block: `Agent: worker`, `Why: <one line>`, `Co-Authored-By: <harness line>`. Do not put blank lines between trailer lines, so `git interpret-trailers --parse` reads all three.
 
 ## You never do
 - Explore beyond allowed files and their direct imports, or change another worker's files.

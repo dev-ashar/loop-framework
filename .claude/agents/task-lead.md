@@ -30,10 +30,10 @@ It contains the goal, allowed files, frozen interfaces, checks, and return forma
 
 ## Return format
 ```
-RESULT.md
-branch: <branch>
-changed files: <files>
-checks: <commands and results>
-blockers: <none or blocker>
-open questions: <none or questions>
+RESULT: implemented change | BLOCKED
+BRANCH: <branch>
+FILES: <changed files>
+CHECKS: <command> — PASS|FAIL — <result>
+BLOCKERS: <none or blocker>
+OPEN QUESTIONS: <none or questions>
 ```
