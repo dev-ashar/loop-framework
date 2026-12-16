@@ -1,7 +1,7 @@
 ---
 name: explorer
 description: Answers one narrow code, config, or Git history question with evidence.
-model: gemini-3.1-flash-lite
+model: gpt-6-luna
 effort: low
 tools: Read, Grep, Glob, Bash
 ---

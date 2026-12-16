@@ -1,8 +1,8 @@
 ---
 name: merge
 description: Integrates reviewer-approved branches and stops at conflicts.
-model: gpt-5.6-terra-mantle
-effort: max
+model: gpt-6.1-sol
+effort: high
 tools: '*'
 ---
 

@@ -1,8 +1,8 @@
 ---
 name: architect
 description: Stress-tests a draft plan for design risks and acceptance gaps.
-model: claude-opus-5-5
-effort: medium
+model: claude-sonnet-5-5
+effort: high
 permissionMode: plan
 tools: Read, Grep, Glob, Bash
 ---

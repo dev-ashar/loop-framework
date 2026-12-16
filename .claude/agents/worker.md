@@ -1,8 +1,8 @@
 ---
 name: worker
 description: Executes one exact brief and runs its named checks.
-model: gpt-5.6-luna-mantle
-effort: max
+model: claude-sonnet-5-5
+effort: medium
 tools: '*'
 ---
 

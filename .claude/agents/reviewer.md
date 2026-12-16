@@ -1,8 +1,8 @@
 ---
 name: reviewer
 description: Tries to break finished changes with independent checks.
-model: gpt-6.2-sol
-effort: max
+model: gpt-6.1-sol
+effort: high
 tools: Read, Grep, Glob, Bash
 ---
 

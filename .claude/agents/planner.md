@@ -1,8 +1,8 @@
 ---
 name: planner
 description: Deprecated; use the orchestrator for planning and architect for design review.
-model: kimi-k3
-effort: max
+model: claude-sonnet-5-5
+effort: high
 tools: Read, Grep, Glob, Bash
 ---
 

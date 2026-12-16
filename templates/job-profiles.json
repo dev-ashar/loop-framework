@@ -1,98 +1,56 @@
 {
   "schemaVersion": 3,
   "modelRegistry": {
-    "deepseek-v4.1-flash": {
-      "provider": "haip",
-      "lifecycle": "trial",
-      "roles": [
-        "worker"
-      ],
-      "efforts": [
-        "max"
-      ],
-      "routes": []
-    },
-    "gpt-6.2-sol": {
-      "provider": "haip",
-      "lifecycle": "trial",
-      "roles": [
-        "reviewer"
-      ],
-      "efforts": [
-        "max"
-      ],
-      "routes": [
-        {
-          "profile": "reviewer-default",
-          "tier": "primary"
-        }
-      ]
-    },
     "claude-opus-5-5": {
       "provider": "haip",
       "lifecycle": "active",
       "roles": [
-        "orchestrator",
-        "architect"
+        "orchestrator"
       ],
       "efforts": [
-        "high",
-        "medium"
+        "high"
+      ],
+      "routes": []
+    },
+    "claude-sonnet-5-5": {
+      "provider": "haip",
+      "lifecycle": "active",
+      "roles": [
+        "architect",
+        "planner",
+        "worker"
+      ],
+      "efforts": [
+        "medium",
+        "high"
       ],
       "routes": [
         {
           "profile": "architect-default",
-          "tier": "trial"
-        }
-      ]
-    },
-    "gpt-5.6-luna-mantle": {
-      "provider": "haip",
-      "lifecycle": "active",
-      "roles": [
-        "worker"
-      ],
-      "efforts": [
-        "max"
-      ],
-      "routes": [
+          "tier": "primary"
+        },
         {
-          "profile": "worker-fast",
-          "tier": "fast"
+          "profile": "planner-default",
+          "tier": "primary"
         },
         {
           "profile": "worker-default",
           "tier": "operational"
-        }
-      ]
-    },
-    "gpt-5.6-terra-mantle": {
-      "provider": "haip",
-      "lifecycle": "active",
-      "roles": [
-        "reviewer",
-        "merge"
-      ],
-      "efforts": [
-        "medium",
-        "max"
-      ],
-      "routes": [
+        },
         {
-          "profile": "merge-default",
-          "tier": "primary"
+          "profile": "worker-fast",
+          "tier": "fast"
         }
       ]
     },
-    "gemini-3.1-flash-lite": {
+    "gpt-6-luna": {
       "provider": "haip",
       "lifecycle": "active",
       "roles": [
         "explorer"
       ],
       "efforts": [
-        "low",
-        "medium"
+        "low"
       ],
       "routes": [
         {
@@ -101,90 +59,32 @@
         }
       ]
     },
-    "gpt-6.2-astra": {
+    "gpt-6.1-sol": {
       "provider": "haip",
       "lifecycle": "active",
-      "roles": [],
-      "efforts": [
-        "low"
-      ],
-      "routes": []
-    },
-    "gpt-6-astra": {
-      "provider": "haip",
-      "lifecycle": "active",
-      "roles": [],
-      "efforts": [
-        "low"
-      ],
-      "routes": []
-    },
-    "glm-5": {
-      "provider": "haip",
-      "lifecycle": "candidate",
       "roles": [
-        "planner",
-        "reviewer"
+        "reviewer",
+        "merge"
       ],
       "efforts": [
-        "medium",
-        "max"
-      ],
-      "routes": []
-    },
-    "glm-5.2": {
-      "provider": "haip",
-      "lifecycle": "candidate",
-      "roles": [
-        "planner",
-        "reviewer"
-      ],
-      "efforts": [
-        "medium",
-        "max"
-      ],
-      "routes": []
-    },
-    "kimi-k3": {
-      "provider": "haip",
-      "lifecycle": "trial",
-      "roles": [
-        "planner",
-        "reviewer"
-      ],
-      "efforts": [
-        "max"
+        "high"
       ],
       "routes": [
         {
-          "profile": "planner-default",
-          "tier": "trial"
+          "profile": "reviewer-default",
+          "tier": "primary"
         },
         {
-          "profile": "reviewer-default",
-          "tier": "trial"
+          "profile": "merge-default",
+          "tier": "primary"
         }
       ]
-    },
-    "claude-opus-5": {
-      "provider": "haip",
-      "lifecycle": "retired",
-      "roles": [],
-      "efforts": [],
-      "routes": []
-    },
-    "gpt-5.6-sol-mantle": {
-      "provider": "haip",
-      "lifecycle": "retired",
-      "roles": [],
-      "efforts": [],
-      "routes": []
     }
   },
   "projections": {
     "architect": {
       "profile": "architect-default",
-      "tier": "trial"
+      "tier": "primary"
     },
     "worker": {
       "profile": "worker-default",
@@ -204,7 +104,7 @@
     },
     "planner": {
       "profile": "planner-default",
-      "tier": "trial"
+      "tier": "primary"
     },
     "orchestrator": {
       "model": "claude-opus-5-5",
@@ -230,13 +130,13 @@
         "memory-read"
       ],
       "tiers": [
-        "trial"
+        "primary"
       ],
       "models": {
-        "trial": "claude-opus-5-5"
+        "primary": "claude-sonnet-5-5"
       },
       "effort": {
-        "trial": "medium"
+        "primary": "high"
       },
       "escalation": {},
       "maxAttempts": 1
@@ -250,13 +150,13 @@
         "memory-read"
       ],
       "tiers": [
-        "trial"
+        "primary"
       ],
       "models": {
-        "trial": "kimi-k3"
+        "primary": "claude-sonnet-5-5"
       },
       "effort": {
-        "trial": "max"
+        "primary": "high"
       },
       "escalation": {},
       "maxAttempts": 1
@@ -276,10 +176,10 @@
         "operational"
       ],
       "models": {
-        "operational": "gpt-5.6-luna-mantle"
+        "operational": "claude-sonnet-5-5"
       },
       "effort": {
-        "operational": "max"
+        "operational": "medium"
       },
       "escalation": {},
       "maxAttempts": 2
@@ -299,10 +199,10 @@
         "fast"
       ],
       "models": {
-        "fast": "gpt-5.6-luna-mantle"
+        "fast": "claude-sonnet-5-5"
       },
       "effort": {
-        "fast": "max"
+        "fast": "medium"
       },
       "escalation": {},
       "maxAttempts": 2
@@ -318,7 +218,7 @@
         "primary"
       ],
       "models": {
-        "primary": "gemini-3.1-flash-lite"
+        "primary": "gpt-6-luna"
       },
       "effort": {
         "primary": "low"
@@ -336,16 +236,13 @@
         "memory-write"
       ],
       "tiers": [
-        "primary",
-        "trial"
+        "primary"
       ],
       "models": {
-        "primary": "gpt-6.2-sol",
-        "trial": "kimi-k3"
+        "primary": "gpt-6.1-sol"
       },
       "effort": {
-        "primary": "max",
-        "trial": "max"
+        "primary": "high"
       },
       "escalation": {},
       "maxAttempts": 1
@@ -365,10 +262,10 @@
         "primary"
       ],
       "models": {
-        "primary": "gpt-5.6-terra-mantle"
+        "primary": "gpt-6.1-sol"
       },
       "effort": {
-        "primary": "max"
+        "primary": "high"
       },
       "escalation": {},
       "maxAttempts": 1
@@ -381,38 +278,16 @@
     "integration": "Approved branches integrate cleanly"
   },
   "outputSchemas": {
-    "explorer-report": [
-      "path:line",
-      "claim",
-      "snippet≤5 lines"
-    ],
-    "architect-plan": [
-      "goal",
-      "non-goals",
-      "assignments",
-      "review",
-      "blockers"
-    ],
+    "explorer-report": "explorer-report",
+    "architect-plan": "architect-plan",
+    "worker-report": "worker-report",
+    "review-report": "review-report",
+    "integration-report": "integration-report",
     "planner-plan": [
       "goal",
       "files",
       "checks",
       "blockers"
-    ],
-    "worker-report": [
-      "changed files",
-      "checks + results",
-      "blockers"
-    ],
-    "review-report": [
-      "checks + results",
-      "findings",
-      "gap"
-    ],
-    "integration-report": [
-      "merged branches",
-      "checks + results",
-      "conflict"
     ]
   }
 }

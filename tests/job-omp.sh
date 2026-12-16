@@ -12,30 +12,30 @@ SH
 chmod +x "$tmp/omp"
 cat > "$tmp/curl" <<'SH'
 #!/usr/bin/env bash
-printf '%s\n' '{"data":[{"id":"claude-opus-5-5"},{"id":"gpt-5.6-luna-mantle"},{"id":"gpt-5.6-terra-mantle"},{"id":"gemini-3.1-flash-lite"},{"id":"kimi-k3"},{"id":"gpt-6.2-sol"},{"id":"gateway-only-example"}]}'
+printf '%s\n' '{"data":[{"id":"claude-sonnet-5-5"},{"id":"gpt-6-luna"},{"id":"gpt-6.1-sol"},{"id":"new-model-x"},{"id":"gateway-only-example"}]}'
 SH
 chmod +x "$tmp/curl"
-PATH="$tmp:$PATH" ANTHROPIC_BASE_URL=https://haip.test ANTHROPIC_AUTH_TOKEN=fake OMP_CAPTURE="$tmp/capture" OMP_CONFIG_DIR="$tmp/config" OMP_MODELS_TEMPLATE="$root/templates/omp/models.yml.template" OMP_PROFILES_FILE="$root/templates/job-profiles.json" bash -c '. lib/job-omp.sh; OMP_MODEL_ID=gpt-5.6-luna-mantle OMP_PROFILE=worker-default omp_engine_run worker prompt' _ >/dev/null || fail=$((fail+1))
+PATH="$tmp:$PATH" ANTHROPIC_BASE_URL=https://haip.test ANTHROPIC_AUTH_TOKEN=fake OMP_CAPTURE="$tmp/capture" OMP_CONFIG_DIR="$tmp/config" OMP_MODELS_TEMPLATE="$root/templates/omp/models.yml.template" OMP_PROFILES_FILE="$root/templates/job-profiles.json" bash -c '. lib/job-omp.sh; OMP_MODEL_ID=claude-sonnet-5-5 OMP_PROFILE=worker-default omp_engine_run worker prompt' _ >/dev/null || fail=$((fail+1))
 cat > "$tmp/expected" <<EOF
 argv=--no-session
 argv=-p
 argv=prompt
 argv=--model
-argv=haip/gpt-5.6-luna-mantle
+argv=haip/claude-sonnet-5-5
 argv=--tools
 argv=read\\,grep\\,glob\\,todo\\,bash\\,edit\\,write
 argv=--effort
-argv=max
+argv=medium
 PI_CODING_AGENT_DIR=$tmp/config
-OMP_MODEL_ID=gpt-5.6-luna-mantle
+OMP_MODEL_ID=claude-sonnet-5-5
 EOF
 diff -u "$tmp/expected" "$tmp/capture" >/dev/null || fail=$((fail+1))
 [ -s templates/omp/models.yml.template ] || fail=$((fail+1))
 # OMP accepts a registered model for another role when the gateway lists it.
-PATH="$tmp:$PATH" ANTHROPIC_BASE_URL=https://haip.test ANTHROPIC_AUTH_TOKEN=fake OMP_CAPTURE="$tmp/planner-capture" OMP_CONFIG_DIR="$tmp/planner-config" OMP_PROFILES_FILE="$root/templates/job-profiles.json" OMP_MODEL_ID=kimi-k3 OMP_PROFILE=planner-default OMP_EFFORT=max bash -c '. lib/job-omp.sh; omp_engine_run planner prompt' _ >/dev/null || fail=$((fail+1))
-grep -Fq 'argv=haip/kimi-k3' "$tmp/planner-capture" || fail=$((fail+1))
+PATH="$tmp:$PATH" ANTHROPIC_BASE_URL=https://haip.test ANTHROPIC_AUTH_TOKEN=fake OMP_CAPTURE="$tmp/planner-capture" OMP_CONFIG_DIR="$tmp/planner-config" OMP_PROFILES_FILE="$root/templates/job-profiles.json" OMP_MODEL_ID=claude-sonnet-5-5 OMP_PROFILE=planner-default OMP_EFFORT=high bash -c '. lib/job-omp.sh; omp_engine_run planner prompt' _ >/dev/null || fail=$((fail+1))
+grep -Fq 'argv=haip/claude-sonnet-5-5' "$tmp/planner-capture" || fail=$((fail+1))
 # The requested tier effort is passed through for a model that supports it.
-PATH="$tmp:$PATH" ANTHROPIC_BASE_URL=https://haip.test ANTHROPIC_AUTH_TOKEN=fake OMP_CAPTURE="$tmp/effort-capture" OMP_CONFIG_DIR="$tmp/effort-config" OMP_PROFILES_FILE="$root/templates/job-profiles.json" OMP_MODEL_ID=claude-opus-5-5 OMP_PROFILE=architect-default OMP_EFFORT=high bash -c '. lib/job-omp.sh; omp_engine_run architect prompt' _ >/dev/null || fail=$((fail+1))
+PATH="$tmp:$PATH" ANTHROPIC_BASE_URL=https://haip.test ANTHROPIC_AUTH_TOKEN=fake OMP_CAPTURE="$tmp/effort-capture" OMP_CONFIG_DIR="$tmp/effort-config" OMP_PROFILES_FILE="$root/templates/job-profiles.json" OMP_MODEL_ID=claude-sonnet-5-5 OMP_PROFILE=architect-default OMP_EFFORT=high bash -c '. lib/job-omp.sh; omp_engine_run architect prompt' _ >/dev/null || fail=$((fail+1))
 grep -A1 -F 'argv=--effort' "$tmp/effort-capture" | grep -Fq 'argv=high' || fail=$((fail+1))
 # Generated OMP configuration must contain real YAML newlines and expose registry models.
 if ! python3 -I - "$tmp/config/models.yml" <<'PY'
@@ -45,13 +45,13 @@ text=open(path, encoding='utf8').read()
 assert '\\n' not in text
 config=yaml.safe_load(text)
 assert isinstance(config, dict)
-assert any(item['id'] == 'gpt-6.2-sol' for item in config['providers']['haip']['models'])
+assert any(item['id'] == 'claude-sonnet-5-5' for item in config['providers']['haip']['models'])
 PY
 then
   fail=$((fail+1))
 fi
 # Gateway-only models pass both the direct adapter and the engine dry-run route.
-PATH="$tmp:$PATH" ANTHROPIC_BASE_URL=https://haip.test ANTHROPIC_AUTH_TOKEN=fake OMP_CAPTURE="$tmp/gateway-capture" OMP_CONFIG_DIR="$tmp/gateway-config" OMP_PROFILES_FILE="$root/templates/job-profiles.json" OMP_MODEL_ID=gateway-only-example OMP_PROFILE=worker-default OMP_EFFORT=max bash -c '. lib/job-omp.sh; omp_engine_run worker prompt' _ >/dev/null || fail=$((fail+1))
+PATH="$tmp:$PATH" ANTHROPIC_BASE_URL=https://haip.test ANTHROPIC_AUTH_TOKEN=fake OMP_CAPTURE="$tmp/gateway-capture" OMP_CONFIG_DIR="$tmp/gateway-config" OMP_PROFILES_FILE="$root/templates/job-profiles.json" OMP_MODEL_ID=gateway-only-example OMP_PROFILE=worker-default OMP_EFFORT=medium bash -c '. lib/job-omp.sh; omp_engine_run worker prompt' _ >/dev/null || fail=$((fail+1))
 PATH="$tmp:$PATH" ANTHROPIC_BASE_URL=https://haip.test ANTHROPIC_AUTH_TOKEN=fake OMP_MODEL_ID=gateway-only-example bash -c '. lib/engine.sh; cmd_engine run --dry-run worker prompt' >/dev/null || fail=$((fail+1))
 # Unlisted models fail in both direct execution and dry-run.
 cat > "$tmp/curl-unlisted" <<'SH'
@@ -85,7 +85,7 @@ job_context_create "$tmp/dag.json" omp-job omp-test dispatch "$root" "$root" "$c
 PATH="$tmp:$PATH" ANTHROPIC_BASE_URL=https://haip.test ANTHROPIC_AUTH_TOKEN=fake OMP_CAPTURE="$tmp/dispatch-capture" OMP_STREAM_FILE="$tmp/dispatch-stream" OMP_CONFIG_DIR="$tmp/dispatch-config" OMP_MODELS_TEMPLATE="$root/templates/omp/models.yml.template" LOOPS_JOB_ADAPTER=omp job_adapter_dispatch "$ctx" >/dev/null || fail=$((fail+1))
 job_executor_release_lock
 rm -rf "$root/.loops/runs/omp-test"
-grep -Fq 'argv=haip/gpt-5.6-luna-mantle' "$tmp/dispatch-capture" || fail=$((fail+1))
+grep -Fq 'argv=haip/claude-sonnet-5-5' "$tmp/dispatch-capture" || fail=$((fail+1))
 grep -Fq 'argv=--tools' "$tmp/dispatch-capture" || fail=$((fail+1))
 grep -Fq 'edit' "$tmp/dispatch-capture" || fail=$((fail+1))
 grep -Fq 'write' "$tmp/dispatch-capture" || fail=$((fail+1))
